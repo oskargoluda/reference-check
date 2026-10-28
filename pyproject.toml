@@ -1,0 +1,31 @@
+[project]
+name = "reference-check"
+version = "0.1.0"
+description = "Verifies that references in a scientific paper exist and support the claims they are cited for."
+requires-python = ">=3.11"
+
+[tool.ruff]
+line-length = 100
+target-version = "py311"
+
+[tool.ruff.lint]
+select = [
+    "E", "F", "W",  # pycodestyle + pyflakes
+    "I",            # import sorting
+    "N",            # naming conventions
+    "UP",           # modern Python syntax
+    "B",            # likely bugs
+    "ASYNC",        # async pitfalls
+    "SIM",          # simplifications
+]
+
+[tool.mypy]
+python_version = "3.11"
+strict = true
+plugins = ["pydantic.mypy"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"

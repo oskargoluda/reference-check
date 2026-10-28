@@ -1,0 +1,231 @@
+# AGENTS.md
+
+Rules and context for AI agents (and humans) working on this repository.
+Read this file before making changes. If a rule here conflicts with a request, ask before deviating.
+
+## 1. Project
+
+**Reference Check** lets a user upload a scientific paper (PDF). The app extracts the references,
+looks each one up on the internet with the help of a **local LLM**, and reports for each reference:
+
+1. **Existence**: does the cited work really exist (not hallucinated, not a fabricated DOI)?
+2. **Relevance**: does the cited work actually support the claim it is cited for in the paper?
+
+### Pipeline
+
+```
+User uploads PDF
+  -> Flask frontend sends it to the backend
+  -> backend: extract text from PDF
+  -> backend: extract references + the sentences that cite them (LLM)
+  -> for each reference:
+       - look it up: Crossref, OpenAlex, Semantic Scholar (web search as fallback)
+       - LLM compares the found record (title, abstract) with the citing sentence
+       - result: exists / not found / ambiguous, and relevant / not relevant / unknown
+  -> backend returns a report
+  -> Flask frontend renders it
+```
+
+### Key design constraint
+
+The local LLM has **no internet access**. The application does the searching (HTTP clients) and gives
+the results to the LLM as context. The LLM only reasons over data we hand it. Never ask the LLM to
+"know" whether a paper exists, always verify against a real source.
+
+## 2. Stack
+
+| Part | Technology |
+|---|---|
+| Language | Python 3.11+ |
+| Backend | FastAPI + Uvicorn, Pydantic v2, pydantic-settings |
+| Frontend | Flask (server-rendered Jinja templates) |
+| HTTP client | httpx (async in backend) |
+| PDF parsing | pypdf |
+| Local LLM | LM Studio (OpenAI-compatible server, default `http://localhost:1234/v1`) |
+| Reference sources | Crossref, OpenAlex, Semantic Scholar, general web search (fallback) |
+| Tests | pytest, pytest-asyncio, respx (mocks httpx) |
+| Quality | ruff (lint + format), mypy |
+
+Dependencies: `requirements.txt` (runtime) and `requirements-dev.txt` (tooling).
+Versions are pinned. Every new dependency must be added there with a pinned version.
+
+## 3. Architecture
+
+Two separate processes in one repository:
+
+- **backend** (FastAPI, port 8000): all logic, the only part that talks to the LLM and external APIs.
+- **frontend** (Flask, port 5000): UI only. Talks to the backend **exclusively** through
+  `frontend/services/backend_client.py`. It must not import anything from `backend/`.
+
+The backend is layered. Dependencies point **downwards only**:
+
+```
+api (routes)  ->  services  ->  clients (interfaces + implementations)
+      \              |
+       +-----> schemas (Pydantic DTOs), core (config, exceptions)
+```
+
+| Layer | Folder | Responsibility | Must NOT |
+|---|---|---|---|
+| API | `backend/api/` | HTTP: routing, validation, status codes, DI wiring | contain business logic |
+| Schemas | `backend/schemas/` | Pydantic request/response/domain models | contain behaviour beyond validation |
+| Services | `backend/services/` | Business logic and orchestration | import FastAPI, or concrete clients (use interfaces) |
+| Clients | `backend/clients/` | Adapters to LLM and external APIs | contain business decisions |
+| Core | `backend/core/` | Settings, shared exceptions | import from other backend layers |
+| Prompts | `backend/prompts/` | LLM prompts as text files | be inlined as long strings in code |
+
+Clients are defined as interfaces (`typing.Protocol`) in `base.py` files, with one file per
+implementation. Services depend on the interface, so sources and LLM can be swapped or mocked in tests.
+Wiring (creating concrete clients and injecting them) happens in one place: `backend/api/deps.py`.
+
+## 4. Repository layout
+
+Run everything from the repository root. `backend` and `frontend` are Python packages,
+so imports are absolute: `from backend.services.check_service import CheckService`.
+
+```
+reference-check/
+├── AGENTS.md
+├── README.md
+├── requirements.txt
+├── requirements-dev.txt
+├── backend/
+│   ├── main.py                  # create_app(), router registration
+│   ├── core/                    # config.py (Settings), exceptions.py
+│   ├── api/
+│   │   ├── deps.py              # dependency injection / composition root
+│   │   └── routes/              # one file per resource (references.py, later checks.py)
+│   ├── schemas/                 # reference.py (later check.py)
+│   ├── services/                # document_parser, reference_extractor,
+│   │                            # reference_extraction_service (PDF -> references);
+│   │                            # planned: reference_verifier, check_service
+│   ├── clients/
+│   │   ├── llm/                 # base.py (interface), lmstudio.py
+│   │   └── sources/             # base.py (interface), crossref.py, openalex.py,
+│   │                            # semantic_scholar.py, web_search.py
+│   └── prompts/                 # *.txt / *.md prompt templates
+├── frontend/
+│   ├── __init__.py              # create_app() Flask factory
+│   ├── config.py
+│   ├── routes/                  # Flask blueprints
+│   ├── services/                # backend_client.py
+│   ├── templates/               # Jinja templates (base.html + pages)
+│   └── static/                  # css/, js/
+└── tests/
+    ├── backend/                 # mirrors backend/ structure
+    └── frontend/
+```
+
+Implemented so far: uploading a PDF and listing the raw text of its references
+(`POST /references/extract` on the backend, upload page on the frontend). Verification via the LLM
+and scholarly APIs (`clients/`, `prompts/`) is not implemented yet.
+Every Python package directory needs an `__init__.py`.
+When you add a file, put it in the folder that matches its responsibility (section 3).
+Do not create new top-level folders without asking.
+
+## 5. Running locally
+
+```bash
+python -m venv .venv && source .venv/bin/activate
+pip install -r requirements-dev.txt
+
+# Terminal 1: LM Studio -> load a model -> Developer tab -> Start Server
+# Terminal 2: backend
+uvicorn backend.main:app --reload --reload-dir backend --port 8000   # watch only backend/, not .venv
+# Terminal 3: frontend
+flask --app frontend run --debug --port 5000
+```
+
+Quality checks (run before finishing any task):
+
+```bash
+ruff check . && ruff format --check .
+mypy backend frontend
+pytest
+```
+
+## 6. Coding rules
+
+### General
+- Code, comments, identifiers, commit messages and docs are in **English**.
+- Follow PEP 8 naming: `snake_case` for functions, variables, modules; `PascalCase` for classes;
+  `UPPER_SNAKE_CASE` for constants. Private members start with `_`.
+- **Type hints everywhere**: all function parameters and return types. `mypy --strict` must pass.
+  Do not use `Any` unless unavoidable, and explain why in a comment.
+- Prefer small functions and single-responsibility modules. If a file grows past ~300 lines, split it.
+- Use `pathlib.Path` for paths, `logging` (not `print`) for diagnostics, f-strings for formatting.
+- Imports at the top of the file, sorted by ruff. No wildcard imports.
+- Comments explain **why**, not what. No commented-out code.
+- No dead code or speculative features. Implement what the task needs.
+
+### Backend
+- Route handlers are thin: validate input, call one service, return a schema.
+- Use `async def` for anything that does I/O (HTTP, LLM calls). Use `httpx.AsyncClient`, never `requests`.
+  Do not call blocking code inside `async def` (PDF parsing with pypdf is blocking: run it with
+  `asyncio.to_thread`).
+- Use Pydantic models for all data crossing a boundary (API, LLM output, external API responses).
+  Never pass raw `dict` between layers.
+- Inject dependencies via FastAPI `Depends` and constructor arguments. No global mutable state,
+  no creating clients inside services.
+- Configuration comes only from `backend/core/config.py` (pydantic-settings, env vars / `.env`).
+  No hard-coded URLs, keys, or model names in code.
+- Define domain exceptions in `core/exceptions.py`; services raise them, the API layer maps them to
+  HTTP responses. Do not raise `HTTPException` outside `api/`.
+- Do not swallow exceptions (`except: pass`). Catch specific exceptions only.
+- Per-reference failures (one source down, LLM returned garbage) must not abort the whole check:
+  record the failure in that reference's result and continue.
+
+### LLM usage
+- Prompts live in `backend/prompts/` as files, not inline in code.
+- Ask the LLM for **structured JSON** and validate it with a Pydantic model. Treat LLM output as
+  untrusted input: handle malformed JSON with a bounded retry, then fall back to an `unknown` verdict.
+- Keep temperature low (0 to 0.2) for extraction and judging.
+- The LLM judges only the evidence we provide (retrieved record + citing sentence). Prompts must
+  tell it to answer `unknown` when the evidence is insufficient, never to guess.
+- Never trust the LLM for existence. A reference "exists" only if a real source returned a matching record.
+
+### External APIs
+- Set explicit timeouts on every request; handle rate limits (HTTP 429) with backoff.
+- Send `CONTACT_EMAIL` to Crossref/OpenAlex (polite pool).
+- Cache or deduplicate identical lookups within one check.
+- Source clients return our own schemas, not raw API payloads.
+
+### Frontend
+- Flask app factory pattern (`create_app()`), blueprints per feature.
+- No business logic and no direct calls to external APIs or the LLM. Only call the backend via
+  `backend_client.py`.
+- Templates extend `base.html`. Keep Jinja logic minimal. Escape output (Jinja autoescape stays on).
+- Static assets go in `frontend/static/`, no inline CSS/JS in templates.
+
+### Security and privacy
+- Uploaded papers may be unpublished research: process in memory or a temp file, delete after the
+  check, never log paper content, never send it to external services.
+  (Only short reference strings, such as titles, DOIs and authors, are sent to scholarly APIs.)
+- Validate uploads: PDF only (check content type and magic bytes), size limit from settings.
+- Secrets only in `.env` (git-ignored). Provide `.env.example` with placeholder values.
+  Never commit real keys.
+
+### Tests
+- Mirror the source structure under `tests/`. File names: `test_<module>.py`.
+- Test names describe behaviour: `test_returns_not_found_when_crossref_has_no_match`.
+- Unit tests must not hit the network or a real LLM: mock httpx with `respx`, fake the `LlmClient`
+  and `ReferenceSource` interfaces.
+- Every new service function and route gets at least a happy-path and a failure-path test.
+
+### Git
+- Small, focused commits. Message in imperative mood: `Add Crossref client`.
+- Do not commit `.env`, `.venv`, `__pycache__`, uploaded files, or generated reports.
+
+## 7. For agents: how to work here
+
+- Understand the layer you are in (section 3) before writing code. Do not cross layer boundaries.
+- Make the smallest change that solves the task. Do not refactor unrelated code or add unrequested features.
+- Match the style of surrounding code. Check existing files first.
+- Ask when requirements are unclear instead of guessing, especially for architecture decisions.
+- Finish by running the quality checks from section 5 and report honestly what passed or failed.
+- Update this file when you change architecture, structure, or conventions.
+
+ `uvicorn backend.main:app --reload`
+ python -m venv .venv
+ source .venv/bin/activate
+ python -m pip install requests

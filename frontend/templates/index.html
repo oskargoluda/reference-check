@@ -1,0 +1,24 @@
+{% extends "base.html" %}
+
+{% block content %}
+  <h1>Reference Check</h1>
+  <p>Upload a scientific paper (PDF) to list its references.</p>
+
+  <form method="post" enctype="multipart/form-data">
+    <input type="file" name="file" accept="application/pdf,.pdf" required>
+    <button type="submit">Upload PDF</button>
+  </form>
+
+  {% if error %}
+    <p class="error" role="alert">{{ error }}</p>
+  {% endif %}
+
+  {% if references is defined %}
+    <h2>References in {{ filename }} ({{ references | length }})</h2>
+    <ol class="references">
+      {% for reference in references %}
+        <li>{{ reference }}</li>
+      {% endfor %}
+    </ol>
+  {% endif %}
+{% endblock %}

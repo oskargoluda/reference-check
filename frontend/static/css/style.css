@@ -1,0 +1,45 @@
+body {
+  font-family: system-ui, sans-serif;
+  margin: 0;
+  background: #fafafa;
+  color: #1a1a1a;
+}
+
+main {
+  max-width: 48rem;
+  margin: 2rem auto;
+  padding: 0 1rem;
+}
+
+form {
+  display: flex;
+  gap: 0.75rem;
+  align-items: center;
+  flex-wrap: wrap;
+}
+
+button {
+  padding: 0.5rem 1rem;
+  border: 0;
+  border-radius: 0.375rem;
+  background: #2457d6;
+  color: #fff;
+  font: inherit;
+  cursor: pointer;
+}
+
+button:hover {
+  background: #1b44ab;
+}
+
+.error {
+  padding: 0.75rem 1rem;
+  border-radius: 0.375rem;
+  background: #fdecea;
+  color: #8a1c13;
+}
+
+.references li {
+  margin-bottom: 0.75rem;
+  line-height: 1.45;
+}
