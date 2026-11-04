@@ -1,13 +1,16 @@
 """Finds the references section in the paper text and splits it into individual entries.
 
-Heuristics only, no LLM. Supported layouts: "[1] ...", "1. ..." / "1) ..." and author-year
-("Smith, J., Doe, A. (2020) ..."). Text from two-column PDFs can come out interleaved; that is a
-known limitation of plain text extraction.
+Heuristics only, no LLM. MNRAS-style lists ("Smith J., 2020, MNRAS, 464, L36") are split and parsed
+into fields by `mnras_parser`. Other layouts are only split: "[1] ...", "1. ..." / "1) ..." and
+author-year ("Smith, J., Doe, A. (2020) ..."). Text from two-column PDFs can come out interleaved;
+that is a known limitation of plain text extraction.
 """
 
 import re
 
 from backend.core.exceptions import ReferencesNotFoundError
+from backend.schemas.reference import ExtractedReferences, ParsedReference, Reference
+from backend.services import mnras_parser
 
 _HEADING_RE = re.compile(
     r"^(?:(?:\d+|[IVXL]+)\.?\s*)?"
@@ -29,15 +32,28 @@ _YEAR_RE = re.compile(r"\b(?:19|20)\d{2}[a-z]?\b")
 
 
 class ReferenceExtractor:
-    def extract(self, text: str) -> list[str]:
-        """Return the raw text of each reference found in the references section."""
-        lines = [line.strip() for line in text.splitlines()]
-        section = [line for line in self._find_section(lines) if not _PAGE_NUMBER_RE.match(line)]
+    def extract(self, text: str) -> ExtractedReferences:
+        """Return each reference found in the references section, parsed where possible."""
+        # NFKC splits PDF ligatures, e.g. "ĳ" -> "ij" in "Zĳlstra".
+        lines = [line.strip() for line in mnras_parser.normalize(text).splitlines()]
+        section = _drop_page_numbers(self._find_section(lines))
 
-        entries = self._split_section(section)
-        if not entries:
+        issues: list[str] = []
+        if sum(1 for line in section if mnras_parser.is_entry_start(line)) >= 2:
+            parsed = [
+                mnras_parser.parse_entry(e) for e in mnras_parser.split_entries("\n".join(section))
+            ]
+            issues = mnras_parser.cross_checks(parsed)
+        else:
+            parsed = [ParsedReference(raw_text=entry) for entry in self._split_section(section)]
+
+        if not parsed:
             raise ReferencesNotFoundError("The references section is empty.")
-        return entries
+        references = [
+            Reference(index=i, **reference.model_dump())
+            for i, reference in enumerate(parsed, start=1)
+        ]
+        return ExtractedReferences(references=references, issues=issues)
 
     def _find_section(self, lines: list[str]) -> list[str]:
         # Last match, because a table of contents also contains the heading.
@@ -108,6 +124,16 @@ class ReferenceExtractor:
         if len(paragraphs) > 1:
             return [_join_lines(paragraph) for paragraph in paragraphs]
         return [line for line in lines if line]
+
+
+def _drop_page_numbers(lines: list[str]) -> list[str]:
+    kept: list[str] = []
+    for line in lines:
+        # After a trailing comma a bare number ends a wrapped entry ("..., 572," + "407").
+        if _PAGE_NUMBER_RE.match(line) and not (kept and kept[-1].endswith(",")):
+            continue
+        kept.append(line)
+    return kept
 
 
 def _join_lines(lines: list[str]) -> str:
