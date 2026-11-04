@@ -11,6 +11,7 @@ from frontend.services.backend_client import (
     BackendUnavailableError,
     ExtractedReferences,
     Reference,
+    VerificationResult,
 )
 
 
@@ -90,3 +91,54 @@ def test_returns_502_when_the_backend_is_unreachable(
     monkeypatch.setattr(BackendClient, "extract_references", fail)
 
     assert post_pdf(client).status_code == 502
+
+
+def test_marks_each_reference_for_verification(
+    client: FlaskClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    result = ExtractedReferences(
+        references=[Reference(index=1, raw_text="Smith & Co's paper", type="unparsed")]
+    )
+    monkeypatch.setattr(BackendClient, "extract_references", lambda self, filename, content: result)
+
+    response = post_pdf(client)
+
+    assert b'data-verify-url="/verify"' in response.data
+    assert b"data-reference='" in response.data
+    assert b"js/verify.js" in response.data
+    # tojson escapes the apostrophe, so it cannot end the single-quoted attribute early.
+    assert b"Smith & Co's" not in response.data
+
+
+def test_verify_returns_the_backend_result_as_json(
+    client: FlaskClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    result = VerificationResult.model_validate(
+        {"checks": [{"source": "arXiv", "status": "not_found"}]}
+    )
+    monkeypatch.setattr(BackendClient, "verify_reference", lambda self, reference: result)
+
+    response = client.post("/verify", json={"index": 1, "raw_text": "x", "type": "unparsed"})
+
+    assert response.status_code == 200
+    assert response.get_json()["checks"][0]["status"] == "not_found"
+
+
+def test_verify_rejects_an_invalid_reference(client: FlaskClient) -> None:
+    response = client.post("/verify", json={"nonsense": True})
+
+    assert response.status_code == 400
+
+
+def test_verify_returns_502_when_the_backend_is_unreachable(
+    client: FlaskClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def fail(self: BackendClient, reference: Reference) -> VerificationResult:
+        raise BackendUnavailableError("The backend is not reachable. Is it running?")
+
+    monkeypatch.setattr(BackendClient, "verify_reference", fail)
+
+    response = client.post("/verify", json={"index": 1, "raw_text": "x", "type": "unparsed"})
+
+    assert response.status_code == 502
+    assert "not reachable" in response.get_json()["error"]

@@ -94,14 +94,17 @@ reference-check/
 │   ├── core/                    # config.py (Settings), exceptions.py
 │   ├── api/
 │   │   ├── deps.py              # dependency injection / composition root
-│   │   └── routes/              # one file per resource (references.py, later checks.py)
-│   ├── schemas/                 # reference.py (later check.py)
+│   │   └── routes/              # one file per resource (references.py, verification.py)
+│   ├── schemas/                 # reference.py, verification.py (later check.py)
 │   ├── services/                # document_parser, reference_extractor, mnras_parser,
 │   │                            # reference_extraction_service (PDF -> references);
-│   │                            # planned: reference_verifier, check_service
+│   │                            # reference_matcher, reference_verification_service
+│   │                            # (reference -> found / not found per source);
+│   │                            # planned: check_service
 │   ├── clients/
 │   │   ├── llm/                 # base.py (interface), lmstudio.py
-│   │   └── sources/             # base.py (interface), crossref.py, openalex.py,
+│   │   └── sources/             # base.py (interface), http.py (shared rate-limited GET),
+│   │                            # crossref.py, arxiv.py; planned: openalex.py,
 │   │                            # semantic_scholar.py, web_search.py
 │   └── prompts/                 # *.txt / *.md prompt templates
 ├── frontend/
@@ -120,8 +123,20 @@ Implemented so far: uploading a PDF and listing its references
 (`POST /references/extract` on the backend, upload page on the frontend). MNRAS-style reference
 lists are parsed into fields (authors, year, journal, volume, page, arXiv id, ...) with per-entry and
 list-level issues (`mnras_parser.py`); other layouts fall back to splitting only (raw text, type
-`unparsed`). Verification via the LLM
-and scholarly APIs (`clients/`, `prompts/`) is not implemented yet.
+`unparsed`).
+Existence check of a single reference in Crossref and arXiv: `POST /references/verify`. After the
+upload the page lists the references and `frontend/static/js/verify.js` checks them one by one
+through the Flask proxy `POST /verify`, because the sources are rate limited (arXiv: one request
+per 3 seconds, Crossref public pool: one per second).
+Sources are queried **in order**, and a record that passed the matcher enriches the reference for
+the later sources: Crossref (first) recovers the title of MNRAS-style references, which have none,
+and arXiv (second) can only search by title or arXiv id.
+Not implemented yet: the other sources and the LLM relevance check (`prompts/`).
+
+Adding a source: implement `ReferenceSource` (`clients/sources/base.py`) in its own file and append
+it in `_get_sources()` in `backend/api/deps.py` (mind the order). Services and frontend need no
+change; a source only returns candidate records, `services/reference_matcher.py` decides which
+one is the cited work.
 Every Python package directory needs an `__init__.py`.
 When you add a file, put it in the folder that matches its responsibility (section 3).
 Do not create new top-level folders without asking.
