@@ -24,12 +24,27 @@ def test_returns_references_from_a_pdf() -> None:
     response = upload(client, build_pdf(PAPER_LINES))
 
     assert response.status_code == 200
-    assert response.json() == {
-        "references": [
-            {"index": 1, "raw_text": "A. Smith. First paper. Nature, 2020."},
-            {"index": 2, "raw_text": "B. Doe. Second paper. Science, 2021."},
-        ]
-    }
+    payload = response.json()
+    assert [(r["index"], r["raw_text"], r["type"]) for r in payload["references"]] == [
+        (1, "A. Smith. First paper. Nature, 2020.", "unparsed"),
+        (2, "B. Doe. Second paper. Science, 2021.", "unparsed"),
+    ]
+    assert payload["issues"] == []
+
+
+def test_returns_parsed_fields_for_mnras_references() -> None:
+    lines = ["References", "Smith J., 2020, MNRAS, 464, L36", "Doe A., 2021, ApJ, 900, 12"]
+
+    response = upload(TestClient(create_app()), build_pdf(lines))
+
+    assert response.status_code == 200
+    first = response.json()["references"][0]
+    assert (first["type"], first["journal"], first["volume"], first["page"]) == (
+        "journal",
+        "MNRAS",
+        "464",
+        "L36",
+    )
 
 
 def test_returns_400_for_a_file_that_is_not_a_pdf() -> None:

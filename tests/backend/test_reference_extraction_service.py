@@ -18,9 +18,9 @@ async def test_returns_numbered_references() -> None:
     parser = FakeParser("References\n[1] First. 2020.\n[2] Second. 2021.")
     service = ReferenceExtractionService(parser, ReferenceExtractor())
 
-    references = await service.extract(b"ignored")
+    result = await service.extract(b"ignored")
 
-    assert [(r.index, r.raw_text) for r in references] == [
+    assert [(r.index, r.raw_text) for r in result.references] == [
         (1, "First. 2020."),
         (2, "Second. 2021."),
     ]
