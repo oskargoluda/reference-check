@@ -2,7 +2,7 @@ import httpx
 import pytest
 import respx
 
-from frontend.services.backend_client import BackendClient, BackendError
+from frontend.services.backend_client import BackendClient, BackendError, Reference
 
 BASE_URL = "http://backend.test"
 
@@ -41,3 +41,42 @@ def test_raises_when_the_backend_response_has_an_unexpected_shape() -> None:
 
     with pytest.raises(BackendError, match="unexpected response"):
         BackendClient(BASE_URL).extract_references("paper.pdf", b"%PDF-")
+
+
+@respx.mock
+def test_returns_the_verification_result() -> None:
+    route = respx.post(f"{BASE_URL}/references/verify").respond(
+        json={
+            "checks": [
+                {
+                    "source": "arXiv",
+                    "status": "found",
+                    "record": {
+                        "source": "arXiv",
+                        "url": "http://arxiv.org/abs/2301.12345v1",
+                        "title": "A study",
+                        "authors": ["F. I. Aros"],
+                        "published": "2023-01-29T18:00:00Z",
+                        "journal_ref": "MNRAS, 525, 3136",
+                    },
+                }
+            ]
+        }
+    )
+
+    result = BackendClient(BASE_URL).verify_reference(
+        Reference(index=1, raw_text="Aros F. I., 2023", type="journal")
+    )
+
+    [check] = result.checks
+    assert (check.source, check.status) == ("arXiv", "found")
+    assert check.record is not None and check.record.journal_ref == "MNRAS, 525, 3136"
+    assert route.calls.last.request.read().startswith(b"{")
+
+
+@respx.mock
+def test_raises_when_verification_is_rejected_by_the_backend() -> None:
+    respx.post(f"{BASE_URL}/references/verify").respond(status_code=500)
+
+    with pytest.raises(BackendError, match="500"):
+        BackendClient(BASE_URL).verify_reference(Reference(index=1, raw_text="x", type="unparsed"))

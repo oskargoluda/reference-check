@@ -10,6 +10,22 @@ class Settings(BaseSettings):
 
     max_upload_mb: int = 20
 
+    arxiv_base_url: str = "https://export.arxiv.org/api/query"
+    arxiv_timeout_seconds: float = 15.0
+    # arXiv asks for at most one request every 3 seconds.
+    arxiv_min_interval_seconds: float = 3.0
+    arxiv_max_results: int = 5
+
+    crossref_base_url: str = "https://api.crossref.org/works"
+    crossref_timeout_seconds: float = 15.0
+    # The public pool allows one request per second; with contact_email we get a faster one.
+    crossref_min_interval_seconds: float = 1.0
+    crossref_max_results: int = 5
+    # Sent to Crossref (polite pool). No default: it is the operator's own address.
+    contact_email: str | None = None
+
+    title_match_threshold: float = 0.9
+
 
 @lru_cache
 def get_settings() -> Settings:

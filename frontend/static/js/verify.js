@@ -1,0 +1,122 @@
+// Checks the listed references one after another. Sequential on purpose: external sources
+// (arXiv) are rate limited, so firing all requests at once would only produce errors.
+(function () {
+  "use strict";
+
+  var list = document.querySelector("ol.references[data-verify-url]");
+  if (!list) {
+    return;
+  }
+  var verifyUrl = list.dataset.verifyUrl;
+
+  var STATUS_TEXT = {
+    found: function (source) { return "Found in " + source; },
+    not_found: function (source) { return "Not found in " + source; },
+    insufficient_data: function (source) { return "Not enough data to search " + source; },
+    error: function (source) { return "Could not check " + source; }
+  };
+
+  function element(tag, className, text) {
+    var node = document.createElement(tag);
+    if (className) {
+      node.className = className;
+    }
+    if (text) {
+      node.textContent = text;
+    }
+    return node;
+  }
+
+  function renderQuery(query) {
+    var details = element("details", "debug");
+    details.appendChild(element("summary", "", "Debug: request and response (HTTP " + query.status_code + ")"));
+    var readableUrl = query.url;
+    try {
+      readableUrl = decodeURIComponent(query.url.replace(/\+/g, " "));
+    } catch (error) {
+      // Keep the raw URL when it is not valid percent-encoding.
+    }
+    details.appendChild(element("pre", "", "GET " + readableUrl + "\n\n" + query.response_body));
+    return details;
+  }
+
+  function renderCheck(check) {
+    var describe = STATUS_TEXT[check.status] || function (source) { return source + ": " + check.status; };
+    var box = element("div", "check check-" + check.status);
+    box.appendChild(element("strong", "", describe(check.source)));
+
+    if (check.status === "error" && check.message) {
+      box.appendChild(element("span", "check-details", check.message));
+    }
+
+    // Temporary debugging aid: what was asked of the source and what it answered.
+    (check.queries || []).forEach(function (query) {
+      box.appendChild(renderQuery(query));
+    });
+
+    var record = check.record;
+    if (record) {
+      var details = element("span", "check-details");
+      // Only http(s) links are made clickable, whatever the source returned.
+      if (/^https?:\/\//.test(record.url)) {
+        var link = element("a", "", record.title);
+        link.href = record.url;
+        link.target = "_blank";
+        link.rel = "noopener noreferrer";
+        details.appendChild(link);
+      } else {
+        details.appendChild(document.createTextNode(record.title));
+      }
+      var parts = [];
+      if (record.authors.length) {
+        parts.push(record.authors.join(", "));
+      }
+      if (record.published) {
+        parts.push(record.published.slice(0, 10));
+      }
+      if (record.journal_ref) {
+        parts.push(record.journal_ref);
+      }
+      if (parts.length) {
+        details.appendChild(document.createElement("br"));
+        details.appendChild(document.createTextNode(parts.join(" · ")));
+      }
+      box.appendChild(details);
+    }
+    return box;
+  }
+
+  function showFailure(container, message) {
+    container.replaceChildren(element("div", "check check-error", message));
+  }
+
+  async function verify(item) {
+    var container = item.querySelector(".verification");
+    container.replaceChildren(element("div", "check", "Checking sources…"));
+
+    try {
+      var response = await fetch(verifyUrl, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: item.dataset.reference
+      });
+      var data = await response.json();
+      if (!response.ok) {
+        showFailure(container, data.error || "The check failed.");
+        return;
+      }
+      container.replaceChildren.apply(container, data.checks.map(renderCheck));
+    } catch (error) {
+      showFailure(container, "The check failed.");
+    }
+  }
+
+  async function run() {
+    var items = list.querySelectorAll("li[data-reference]");
+    for (var i = 0; i < items.length; i += 1) {
+      await verify(items[i]);
+    }
+  }
+
+  run();
+})();

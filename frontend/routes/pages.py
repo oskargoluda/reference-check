@@ -1,12 +1,14 @@
 """Server-rendered pages."""
 
-from flask import Blueprint, current_app, render_template, request
+from flask import Blueprint, Response, current_app, jsonify, render_template, request
+from pydantic import ValidationError
 from werkzeug.exceptions import RequestEntityTooLarge
 
 from frontend.services.backend_client import (
     BackendClient,
     BackendError,
     BackendUnavailableError,
+    Reference,
 )
 
 bp = Blueprint("pages", __name__)
@@ -37,6 +39,24 @@ def upload() -> tuple[str, int] | str:
         list_issues=result.issues,
         filename=file.filename,
     )
+
+
+@bp.post("/verify")
+def verify() -> tuple[Response, int] | Response:
+    """JSON proxy used by verify.js: the browser never talks to the backend directly."""
+    try:
+        reference = Reference.model_validate(request.get_json(silent=True))
+    except ValidationError:
+        return jsonify(error="Invalid reference."), 400
+
+    client = BackendClient(current_app.config["BACKEND_URL"])
+    try:
+        result = client.verify_reference(reference)
+    except BackendUnavailableError as exc:
+        return jsonify(error=str(exc)), 502
+    except BackendError as exc:
+        return jsonify(error=str(exc)), 400
+    return jsonify(result.model_dump(mode="json"))
 
 
 @bp.app_errorhandler(RequestEntityTooLarge)

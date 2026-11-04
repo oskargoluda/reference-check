@@ -32,6 +32,11 @@ class Reference(BaseModel):
     issues: list[str] = []
 
     @property
+    def payload(self) -> dict[str, object]:
+        """The reference as JSON-ready data, for sending back to the backend to be verified."""
+        return self.model_dump(mode="json")
+
+    @property
     def details(self) -> list[tuple[str, str]]:
         """Labelled fields the backend managed to parse, in display order."""
         authors = ", ".join(author.surname or author.raw for author in self.authors)
@@ -60,6 +65,32 @@ class Reference(BaseModel):
 class ExtractedReferences(BaseModel):
     references: list[Reference]
     issues: list[str] = []
+
+
+class SourceRecord(BaseModel):
+    url: str
+    title: str
+    authors: list[str] = []
+    published: str | None = None
+    journal_ref: str | None = None
+
+
+class SourceQuery(BaseModel):
+    url: str
+    status_code: int
+    response_body: str
+
+
+class SourceCheck(BaseModel):
+    source: str
+    status: str
+    record: SourceRecord | None = None
+    message: str | None = None
+    queries: list[SourceQuery] = []
+
+
+class VerificationResult(BaseModel):
+    checks: list[SourceCheck]
 
 
 class BackendError(Exception):
@@ -91,6 +122,25 @@ class BackendClient:
 
         try:
             return ExtractedReferences.model_validate_json(response.content)
+        except ValidationError as exc:
+            raise BackendError("The backend returned an unexpected response.") from exc
+
+    def verify_reference(self, reference: Reference) -> VerificationResult:
+        """Look one reference up in the external sources."""
+        try:
+            response = httpx.post(
+                f"{self._base_url}/references/verify",
+                json=reference.payload,
+                timeout=self._timeout_seconds,
+            )
+        except httpx.HTTPError as exc:
+            raise BackendUnavailableError("The backend is not reachable. Is it running?") from exc
+
+        if response.is_error:
+            raise BackendError(_error_message(response))
+
+        try:
+            return VerificationResult.model_validate_json(response.content)
         except ValidationError as exc:
             raise BackendError("The backend returned an unexpected response.") from exc
 

@@ -27,9 +27,10 @@
       </section>
     {% endif %}
 
-    <ol class="references">
+    <ol class="references" data-verify-url="{{ url_for('pages.verify') }}">
       {% for reference in references %}
-        <li>
+        {# Single quotes: tojson escapes ' but not ", so the attribute stays intact. #}
+        <li data-reference='{{ reference.payload | tojson }}'>
           <p class="raw">{{ reference.raw_text }}</p>
           <p class="meta">
             <span class="type">{{ reference.type }}</span>
@@ -44,8 +45,10 @@
               {% endfor %}
             </ul>
           {% endif %}
+          <div class="verification" aria-live="polite"></div>
         </li>
       {% endfor %}
     </ol>
+    <script src="{{ url_for('static', filename='js/verify.js') }}" defer></script>
   {% endif %}
 {% endblock %}
