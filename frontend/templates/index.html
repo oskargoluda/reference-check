@@ -15,9 +15,36 @@
 
   {% if references is defined %}
     <h2>References in {{ filename }} ({{ references | length }})</h2>
+
+    {% if list_issues %}
+      <section class="list-issues">
+        <h3>Problems across the whole list</h3>
+        <ul class="issues">
+          {% for issue in list_issues %}
+            <li>{{ issue }}</li>
+          {% endfor %}
+        </ul>
+      </section>
+    {% endif %}
+
     <ol class="references">
       {% for reference in references %}
-        <li>{{ reference }}</li>
+        <li>
+          <p class="raw">{{ reference.raw_text }}</p>
+          <p class="meta">
+            <span class="type">{{ reference.type }}</span>
+            {% for label, value in reference.details %}
+              <span class="field"><span class="label">{{ label }}:</span> {{ value }}</span>
+            {% endfor %}
+          </p>
+          {% if reference.issues %}
+            <ul class="issues">
+              {% for issue in reference.issues %}
+                <li>{{ issue }}</li>
+              {% endfor %}
+            </ul>
+          {% endif %}
+        </li>
       {% endfor %}
     </ol>
   {% endif %}

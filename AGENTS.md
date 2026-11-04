@@ -96,7 +96,7 @@ reference-check/
 │   │   ├── deps.py              # dependency injection / composition root
 │   │   └── routes/              # one file per resource (references.py, later checks.py)
 │   ├── schemas/                 # reference.py (later check.py)
-│   ├── services/                # document_parser, reference_extractor,
+│   ├── services/                # document_parser, reference_extractor, mnras_parser,
 │   │                            # reference_extraction_service (PDF -> references);
 │   │                            # planned: reference_verifier, check_service
 │   ├── clients/
@@ -116,8 +116,11 @@ reference-check/
     └── frontend/
 ```
 
-Implemented so far: uploading a PDF and listing the raw text of its references
-(`POST /references/extract` on the backend, upload page on the frontend). Verification via the LLM
+Implemented so far: uploading a PDF and listing its references
+(`POST /references/extract` on the backend, upload page on the frontend). MNRAS-style reference
+lists are parsed into fields (authors, year, journal, volume, page, arXiv id, ...) with per-entry and
+list-level issues (`mnras_parser.py`); other layouts fall back to splitting only (raw text, type
+`unparsed`). Verification via the LLM
 and scholarly APIs (`clients/`, `prompts/`) is not implemented yet.
 Every Python package directory needs an `__init__.py`.
 When you add a file, put it in the folder that matches its responsibility (section 3).
