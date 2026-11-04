@@ -1,11 +1,61 @@
 import pytest
 
 from backend.core.exceptions import ReferencesNotFoundError
+from backend.schemas.reference import ReferenceType
 from backend.services.reference_extractor import ReferenceExtractor
 
 
 def extract(text: str) -> list[str]:
-    return ReferenceExtractor().extract(text)
+    return [reference.raw_text for reference in ReferenceExtractor().extract(text).references]
+
+
+def test_parses_mnras_style_references() -> None:
+    text = """References
+Askar A., Szkudlarek M.,
+Bulik T., 2017, MNRAS, 464, L36
+Smith J., 2020, ApJ, 900, 12
+Smith J., 2020, arXiv e-prints, p. arXiv:2001.00001
+"""
+
+    result = ReferenceExtractor().extract(text)
+
+    assert [(r.index, r.type) for r in result.references] == [
+        (1, ReferenceType.JOURNAL),
+        (2, ReferenceType.JOURNAL),
+        (3, ReferenceType.ARXIV),
+    ]
+    assert result.references[0].raw_text == (
+        "Askar A., Szkudlarek M., Bulik T., 2017, MNRAS, 464, L36"
+    )
+    assert len(result.issues) == 1
+    assert result.issues[0].startswith("Smith 2020: 2 entries")
+
+
+def test_splits_ligatures_from_the_pdf() -> None:
+    text = "References\nZĳlstra A., 2017, MNRAS, 1, 2\nDoe B., 2018, MNRAS, 3, 4\n"
+
+    assert ReferenceExtractor().extract(text).references[0].authors[0].surname == "Zijlstra"
+
+
+def test_keeps_a_bare_number_that_ends_a_wrapped_entry() -> None:
+    text = """References
+Belczynski K., Bulik T., 2002, The Astrophysical Journal, 572,
+407
+Bekki K., 2011, MNRAS, 412, 2241
+"""
+
+    assert extract(text) == [
+        "Belczynski K., Bulik T., 2002, The Astrophysical Journal, 572, 407",
+        "Bekki K., 2011, MNRAS, 412, 2241",
+    ]
+
+
+def test_leaves_other_layouts_unparsed() -> None:
+    result = ReferenceExtractor().extract("References\n[1] First. 2020.\n[2] Second. 2021.")
+
+    assert {r.type for r in result.references} == {ReferenceType.UNPARSED}
+    assert all(not r.issues for r in result.references)
+    assert result.issues == []
 
 
 def test_splits_bracket_numbered_references() -> None:

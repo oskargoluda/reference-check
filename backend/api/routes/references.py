@@ -29,10 +29,8 @@ async def extract_references(
         )
 
     try:
-        references = await service.extract(content)
+        return await service.extract(content)
     except InvalidPdfError as exc:
         raise HTTPException(status.HTTP_400_BAD_REQUEST, str(exc)) from exc
     except ReferencesNotFoundError as exc:
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, str(exc)) from exc
-
-    return ExtractedReferences(references=references)

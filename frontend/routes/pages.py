@@ -25,13 +25,18 @@ def upload() -> tuple[str, int] | str:
 
     client = BackendClient(current_app.config["BACKEND_URL"])
     try:
-        references = client.extract_references(file.filename, file.read())
+        result = client.extract_references(file.filename, file.read())
     except BackendUnavailableError as exc:
         return render_template("index.html", error=str(exc)), 502
     except BackendError as exc:
         return render_template("index.html", error=str(exc)), 400
 
-    return render_template("index.html", references=references, filename=file.filename)
+    return render_template(
+        "index.html",
+        references=result.references,
+        list_issues=result.issues,
+        filename=file.filename,
+    )
 
 
 @bp.app_errorhandler(RequestEntityTooLarge)
