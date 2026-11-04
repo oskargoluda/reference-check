@@ -11,3 +11,7 @@ class InvalidPdfError(ReferenceCheckError):
 
 class ReferencesNotFoundError(ReferenceCheckError):
     """The document has no references section, or the section contains no entries."""
+
+
+class SourceError(ReferenceCheckError):
+    """A reference source was unreachable or returned something unusable."""
