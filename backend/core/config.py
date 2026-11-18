@@ -21,8 +21,18 @@ class Settings(BaseSettings):
     # The public pool allows one request per second; with contact_email we get a faster one.
     crossref_min_interval_seconds: float = 1.0
     crossref_max_results: int = 5
-    # Sent to Crossref (polite pool). No default: it is the operator's own address.
+    # Sent to Crossref and OpenAlex (polite pool). No default: it is the operator's own address.
     contact_email: str | None = None
+
+    openalex_base_url: str = "https://api.openalex.org/works"
+    openalex_timeout_seconds: float = 15.0
+    # Without a key OpenAlex allows 10 requests per second, with a free key 30.
+    openalex_min_interval_seconds: float = 0.2
+    openalex_max_results: int = 5
+    # Optional. Without a key the daily budget is small and shared by everyone on the same IP,
+    # so title searches are rejected (HTTP 429) once it runs out.
+    # A free key: openalex.org/settings/api
+    openalex_api_key: str | None = None
 
     title_match_threshold: float = 0.9
 

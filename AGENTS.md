@@ -104,7 +104,7 @@ reference-check/
 │   ├── clients/
 │   │   ├── llm/                 # base.py (interface), lmstudio.py
 │   │   └── sources/             # base.py (interface), http.py (shared rate-limited GET),
-│   │                            # crossref.py, arxiv.py; planned: openalex.py,
+│   │                            # crossref.py, openalex.py, arxiv.py; planned:
 │   │                            # semantic_scholar.py, web_search.py
 │   └── prompts/                 # *.txt / *.md prompt templates
 ├── frontend/
@@ -124,14 +124,21 @@ Implemented so far: uploading a PDF and listing its references
 lists are parsed into fields (authors, year, journal, volume, page, arXiv id, ...) with per-entry and
 list-level issues (`mnras_parser.py`); other layouts fall back to splitting only (raw text, type
 `unparsed`).
-Existence check of a single reference in Crossref and arXiv: `POST /references/verify`. After the
+Existence check of a single reference in Crossref, OpenAlex and arXiv: `POST /references/verify`. After the
 upload the page lists the references and `frontend/static/js/verify.js` checks them one by one
 through the Flask proxy `POST /verify`, because the sources are rate limited (arXiv: one request
 per 3 seconds, Crossref public pool: one per second).
 Sources are queried **in order**, and a record that passed the matcher enriches the reference for
-the later sources: Crossref (first) recovers the title of MNRAS-style references, which have none,
-and arXiv (second) can only search by title or arXiv id.
-Not implemented yet: the other sources and the LLM relevance check (`prompts/`).
+the later sources: Crossref (first) recovers the title of MNRAS-style references, which have none;
+OpenAlex (second) looks the work up by DOI (an arXiv id is turned into its DataCite DOI
+`10.48550/arXiv.<id>`) or searches by title, never by the raw citation; arXiv (last, the slowest)
+can only search by title or arXiv id.
+OpenAlex works without a key, but the anonymous daily budget is small (about $0.10, shared per IP;
+a title search costs $0.001, a DOI lookup is free) and the search is then rejected with HTTP 429.
+A free key in `OPENALEX_API_KEY` raises it tenfold; it is sent as `api_key` and masked in the
+exchange returned to the frontend.
+Not implemented yet: the other sources (Semantic Scholar, web search) and the LLM relevance check
+(`prompts/`).
 
 Adding a source: implement `ReferenceSource` (`clients/sources/base.py`) in its own file and append
 it in `_get_sources()` in `backend/api/deps.py` (mind the order). Services and frontend need no
