@@ -73,6 +73,10 @@ class SourceRecord(BaseModel):
     authors: list[str] = []
     published: str | None = None
     journal_ref: str | None = None
+    doi: str | None = None
+    container: str | None = None
+    volume: str | None = None
+    page: str | None = None
 
 
 class SourceQuery(BaseModel):
