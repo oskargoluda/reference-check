@@ -75,6 +75,41 @@ def test_returns_the_verification_result() -> None:
 
 
 @respx.mock
+def test_keeps_the_publication_details_of_a_found_record() -> None:
+    respx.post(f"{BASE_URL}/references/verify").respond(
+        json={
+            "checks": [
+                {
+                    "source": "OpenAlex",
+                    "status": "found",
+                    "record": {
+                        "url": "https://doi.org/10.1093/mnras/stu2391",
+                        "title": "A study",
+                        "doi": "10.1093/mnras/stu2391",
+                        "container": "MNRAS",
+                        "volume": "447",
+                        "page": "680-690",
+                    },
+                }
+            ]
+        }
+    )
+
+    result = BackendClient(BASE_URL).verify_reference(
+        Reference(index=1, raw_text="Ge Z., 2014", type="journal")
+    )
+
+    record = result.checks[0].record
+    assert record is not None
+    assert (record.doi, record.container, record.volume, record.page) == (
+        "10.1093/mnras/stu2391",
+        "MNRAS",
+        "447",
+        "680-690",
+    )
+
+
+@respx.mock
 def test_raises_when_verification_is_rejected_by_the_backend() -> None:
     respx.post(f"{BASE_URL}/references/verify").respond(status_code=500)
 

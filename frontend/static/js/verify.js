@@ -77,6 +77,15 @@
       if (record.journal_ref) {
         parts.push(record.journal_ref);
       }
+      var publication = [record.container, record.volume ? "vol. " + record.volume : "", record.page ? "p. " + record.page : ""]
+        .filter(Boolean)
+        .join(", ");
+      if (publication) {
+        parts.push(publication);
+      }
+      if (record.doi) {
+        parts.push("DOI " + record.doi);
+      }
       if (parts.length) {
         details.appendChild(document.createElement("br"));
         details.appendChild(document.createTextNode(parts.join(" · ")));
