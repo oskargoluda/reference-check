@@ -39,7 +39,9 @@ class FakeSource:
 def make_client(source: FakeSource) -> TestClient:
     app = create_app()
     app.dependency_overrides[get_reference_verification_service] = lambda: (
-        ReferenceVerificationService([source], title_match_threshold=0.9)
+        ReferenceVerificationService(
+            [source], title_match_threshold=0.9, llm_check_max_found_sources=1
+        )
     )
     return TestClient(app)
 

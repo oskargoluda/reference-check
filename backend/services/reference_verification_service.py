@@ -10,9 +10,15 @@ from backend.services.reference_matcher import find_match
 
 
 class ReferenceVerificationService:
-    def __init__(self, sources: Sequence[ReferenceSource], title_match_threshold: float) -> None:
+    def __init__(
+        self,
+        sources: Sequence[ReferenceSource],
+        title_match_threshold: float,
+        llm_check_max_found_sources: int,
+    ) -> None:
         self._sources = sources
         self._title_match_threshold = title_match_threshold
+        self._llm_check_max_found_sources = llm_check_max_found_sources
 
     async def verify(self, reference: ParsedReference) -> VerificationResult:
         """Check the sources in order; what one finds is handed to the next ones.
@@ -27,7 +33,10 @@ class ReferenceVerificationService:
             checks.append(check)
             if check.record is not None:
                 reference = _enriched(reference, check.record)
-        return VerificationResult(checks=checks)
+        found = sum(check.status is SourceStatus.FOUND for check in checks)
+        return VerificationResult(
+            checks=checks, needs_llm_check=found <= self._llm_check_max_found_sources
+        )
 
     async def _check(self, source: ReferenceSource, reference: ParsedReference) -> SourceCheck:
         if not source.can_search(reference):

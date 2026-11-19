@@ -1,0 +1,30 @@
+# Local SearXNG: the web search the LLM check uses (no key, no account).
+# Run: docker compose up -d searxng     -> http://localhost:8888
+services:
+  searxng:
+    image: searxng/searxng:2026.10.30-ffa88e3ba
+    ports:
+      # Local machine only: the instance has no rate limiter and must not be reachable from outside.
+      - "127.0.0.1:8888:8080"
+    environment:
+      SEARXNG_BASE_URL: http://localhost:8888/
+      # Only signs SearXNG's own image-proxy links; the instance is local, a placeholder will do.
+      SEARXNG_SECRET: ${SEARXNG_SECRET:-local-only-change-me}
+    configs:
+      - source: searxng_settings
+        target: /etc/searxng/settings.yml
+    restart: unless-stopped
+
+configs:
+  searxng_settings:
+    content: |
+      use_default_settings: true
+      server:
+        # The limiter (bot protection for public instances) needs Valkey and would block the backend.
+        limiter: false
+        image_proxy: false
+      search:
+        # The JSON format is off by default; the backend reads /search?format=json.
+        formats:
+          - html
+          - json

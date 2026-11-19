@@ -52,3 +52,5 @@ class SourceCheck(BaseModel):
 
 class VerificationResult(BaseModel):
     checks: list[SourceCheck]
+    # Too few sources found the reference to settle it; the LLM should search the web for it.
+    needs_llm_check: bool = False

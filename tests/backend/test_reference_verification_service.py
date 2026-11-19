@@ -34,7 +34,9 @@ RECORD = SourceRecord(source="Fake", url="http://x/1", title="A study of globula
 
 
 def make_service(*sources: FakeSource) -> ReferenceVerificationService:
-    return ReferenceVerificationService(sources, title_match_threshold=0.9)
+    return ReferenceVerificationService(
+        sources, title_match_threshold=0.9, llm_check_max_found_sources=1
+    )
 
 
 async def test_reports_found_with_the_matching_record() -> None:
