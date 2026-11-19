@@ -13,11 +13,16 @@ _CACHE_LIMIT = 256
 
 class RateLimitedHttpClient:
     def __init__(
-        self, source_name: str, timeout_seconds: float, min_interval_seconds: float
+        self,
+        source_name: str,
+        timeout_seconds: float,
+        min_interval_seconds: float,
+        headers: dict[str, str] | None = None,
     ) -> None:
         self._source_name = source_name
         self._timeout_seconds = timeout_seconds
         self._min_interval_seconds = min_interval_seconds
+        self._headers = {"User-Agent": "reference-check", **(headers or {})}
         # Sources allow only a request every so often, so all requests go through one lock.
         self._lock = asyncio.Lock()
         self._last_request_at: float | None = None
@@ -61,7 +66,7 @@ class RateLimitedHttpClient:
         await self._wait_for_turn()
         try:
             async with httpx.AsyncClient(
-                timeout=self._timeout_seconds, headers={"User-Agent": "reference-check"}
+                timeout=self._timeout_seconds, headers=self._headers
             ) as client:
                 return await client.get(url, params=params)
         except httpx.HTTPError as exc:

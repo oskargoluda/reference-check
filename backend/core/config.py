@@ -35,6 +35,31 @@ class Settings(BaseSettings):
     openalex_api_key: str | None = None
 
     title_match_threshold: float = 0.9
+    # "Check references" also asks the LLM about a reference that at most this many sources found:
+    # one source alone can be a false match, none at all may be a gap in the sources.
+    llm_check_max_found_sources: int = 1
+
+    log_level: str = "INFO"
+
+    # LM Studio's OpenAI-compatible server.
+    llm_base_url: str = "http://localhost:1234/v1"
+    # None: LM Studio answers with the model that is currently loaded.
+    llm_model: str | None = None
+    # A local model can need minutes for one answer, especially while it is being loaded.
+    llm_timeout_seconds: float = 300.0
+    llm_temperature: float = 0.1
+    # Upper bound of LLM turns per reference, so a model that keeps searching cannot loop forever.
+    llm_max_steps: int = 6
+
+    # SearXNG: the web search the LLM uses, run locally with `docker compose up -d searxng`.
+    searxng_base_url: str = "http://localhost:8888"
+    # SearXNG waits for the slowest engine behind it, which can take several seconds.
+    searxng_timeout_seconds: float = 20.0
+    # The instance is local, but the engines behind it (Google, Brave, ...) block rapid queries.
+    searxng_min_interval_seconds: float = 1.0
+    searxng_max_results: int = 8
+    # "general" (Google, Bing, Brave, ...): the "science" engines give poor results for citations.
+    searxng_categories: str = "general"
 
 
 @lru_cache

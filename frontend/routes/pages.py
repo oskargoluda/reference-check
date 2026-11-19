@@ -59,6 +59,26 @@ def verify() -> tuple[Response, int] | Response:
     return jsonify(result.model_dump(mode="json"))
 
 
+@bp.post("/llm-check")
+def llm_check() -> tuple[Response, int] | Response:
+    """JSON proxy used by llm_check.js, like /verify."""
+    try:
+        reference = Reference.model_validate(request.get_json(silent=True))
+    except ValidationError:
+        return jsonify(error="Invalid reference."), 400
+
+    client = BackendClient(current_app.config["BACKEND_URL"])
+    try:
+        result = client.llm_check_reference(
+            reference, current_app.config["LLM_CHECK_TIMEOUT_SECONDS"]
+        )
+    except BackendUnavailableError as exc:
+        return jsonify(error=str(exc)), 502
+    except BackendError as exc:
+        return jsonify(error=str(exc)), 400
+    return jsonify(result.model_dump(mode="json"))
+
+
 @bp.app_errorhandler(RequestEntityTooLarge)
 def file_too_large(_: RequestEntityTooLarge) -> tuple[str, int]:
     return render_template("index.html", error="The file is too large."), 413

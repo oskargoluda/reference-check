@@ -1,5 +1,5 @@
-// Checks the listed references one after another. Sequential on purpose: external sources
-// (arXiv) are rate limited, so firing all requests at once would only produce errors.
+// Source check (Crossref, OpenAlex, arXiv) of one reference and how its result is shown.
+// checks.js decides when it runs: one reference at a time, because the sources are rate limited.
 (function () {
   "use strict";
 
@@ -99,7 +99,8 @@
     container.replaceChildren(element("div", "check check-error", message));
   }
 
-  async function verify(item) {
+  // Returns the backend's result, or null when the check failed or was stopped.
+  async function verify(item, signal) {
     var container = item.querySelector(".verification");
     container.replaceChildren(element("div", "check", "Checking sources…"));
 
@@ -107,25 +108,22 @@
       var response = await fetch(verifyUrl, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: item.dataset.reference
+        body: item.dataset.reference,
+        signal: signal
       });
       var data = await response.json();
       if (!response.ok) {
         showFailure(container, data.error || "The check failed.");
-        return;
+        return null;
       }
       container.replaceChildren.apply(container, data.checks.map(renderCheck));
+      return data;
     } catch (error) {
-      showFailure(container, "The check failed.");
+      showFailure(container, signal.aborted ? "Stopped." : "The check failed.");
+      return null;
     }
   }
 
-  async function run() {
-    var items = list.querySelectorAll("li[data-reference]");
-    for (var i = 0; i < items.length; i += 1) {
-      await verify(items[i]);
-    }
-  }
-
-  run();
+  window.referenceCheck = window.referenceCheck || {};
+  window.referenceCheck.verify = verify;
 })();

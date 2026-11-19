@@ -133,3 +133,69 @@ button:hover {
   white-space: pre-wrap;
   word-break: break-word;
 }
+
+.check-actions {
+  display: flex;
+  gap: 0.75rem;
+  align-items: center;
+  flex-wrap: wrap;
+  margin-bottom: 1rem;
+}
+
+button:disabled {
+  background: #8a9bc7;
+  cursor: progress;
+}
+
+.check-progress {
+  font-size: 0.875rem;
+  color: #555;
+}
+
+.llm-check {
+  margin-top: 0.25rem;
+  font-size: 0.875rem;
+}
+
+.check-unknown {
+  border-left-color: #b7791f;
+  color: #8a5300;
+}
+
+.llm-steps,
+.llm-hits {
+  margin: 0.25rem 0 0;
+  padding-left: 1.25rem;
+  color: #333;
+}
+
+.llm-step {
+  margin-bottom: 0.375rem;
+}
+
+.llm-step-error {
+  color: #8a5300;
+}
+
+.llm-step pre {
+  max-height: 12rem;
+  overflow: auto;
+  margin: 0.25rem 0 0;
+  padding: 0.5rem;
+  background: #f4f4f4;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+button.secondary {
+  background: #c0392b;
+}
+
+button.secondary:hover {
+  background: #9b2c20;
+}
+
+button.secondary:disabled {
+  background: #d9a19b;
+  cursor: default;
+}

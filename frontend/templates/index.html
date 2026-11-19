@@ -27,7 +27,16 @@
       </section>
     {% endif %}
 
-    <ol class="references" data-verify-url="{{ url_for('pages.verify') }}">
+    <div class="check-actions">
+      <button type="button" id="check-references">Check references</button>
+      <button type="button" id="check-references-llm">Check references LLM</button>
+      <button type="button" id="stop-checks" class="secondary" disabled>Stop</button>
+      <span class="check-progress" aria-live="polite"></span>
+    </div>
+
+    <ol class="references"
+        data-verify-url="{{ url_for('pages.verify') }}"
+        data-llm-check-url="{{ url_for('pages.llm_check') }}">
       {% for reference in references %}
         {# Single quotes: tojson escapes ' but not ", so the attribute stays intact. #}
         <li data-reference='{{ reference.payload | tojson }}'>
@@ -46,9 +55,12 @@
             </ul>
           {% endif %}
           <div class="verification" aria-live="polite"></div>
+          <div class="llm-check" aria-live="polite"></div>
         </li>
       {% endfor %}
     </ol>
     <script src="{{ url_for('static', filename='js/verify.js') }}" defer></script>
+    <script src="{{ url_for('static', filename='js/llm_check.js') }}" defer></script>
+    <script src="{{ url_for('static', filename='js/checks.js') }}" defer></script>
   {% endif %}
 {% endblock %}

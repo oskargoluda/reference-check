@@ -43,6 +43,7 @@ the results to the LLM as context. The LLM only reasons over data we hand it. Ne
 | PDF parsing | pypdf |
 | Local LLM | LM Studio (OpenAI-compatible server, default `http://localhost:1234/v1`) |
 | Reference sources | Crossref, OpenAlex, Semantic Scholar, general web search (fallback) |
+| Web search | SearXNG in Docker (`docker-compose.yml`), the LLM's search tool |
 | Tests | pytest, pytest-asyncio, respx (mocks httpx) |
 | Quality | ruff (lint + format), mypy |
 
@@ -89,6 +90,7 @@ reference-check/
 ├── README.md
 ├── requirements.txt
 ├── requirements-dev.txt
+├── docker-compose.yml           # local SearXNG (web search for the LLM check)
 ├── backend/
 │   ├── main.py                  # create_app(), router registration
 │   ├── core/                    # config.py (Settings), exceptions.py
@@ -100,12 +102,14 @@ reference-check/
 │   │                            # reference_extraction_service (PDF -> references);
 │   │                            # reference_matcher, reference_verification_service
 │   │                            # (reference -> found / not found per source);
+│   │                            # llm_reference_check_service (LLM searches the web);
 │   │                            # planned: check_service
 │   ├── clients/
 │   │   ├── llm/                 # base.py (interface), lmstudio.py
-│   │   └── sources/             # base.py (interface), http.py (shared rate-limited GET),
-│   │                            # crossref.py, openalex.py, arxiv.py; planned:
-│   │                            # semantic_scholar.py, web_search.py
+│   │   ├── sources/             # base.py (interface), http.py (shared rate-limited GET),
+│   │   │                        # crossref.py, openalex.py, arxiv.py; planned:
+│   │   │                        # semantic_scholar.py
+│   │   └── web_search/          # base.py (interface), searxng.py: the LLM's search tool
 │   └── prompts/                 # *.txt / *.md prompt templates
 ├── frontend/
 │   ├── __init__.py              # create_app() Flask factory
@@ -137,8 +141,27 @@ OpenAlex works without a key, but the anonymous daily budget is small (about $0.
 a title search costs $0.001, a DOI lookup is free) and the search is then rejected with HTTP 429.
 A free key in `OPENALEX_API_KEY` raises it tenfold; it is sent as `api_key` and masked in the
 exchange returned to the frontend.
-Not implemented yet: the other sources (Semantic Scholar, web search) and the LLM relevance check
-(`prompts/`).
+Both checks start from buttons above the list (`frontend/static/js/checks.js`; `verify.js` and
+`llm_check.js` only run and render one reference). One run at a time, one reference at a time;
+"Stop" aborts the request in flight in the browser and starts no further reference (the backend
+still finishes the abandoned request). "Check references" runs the source check above and, when
+the backend sets `needs_llm_check` (found in at most `LLM_CHECK_MAX_FOUND_SOURCES` sources,
+default 1), the LLM check for that reference too; the rule lives in
+`ReferenceVerificationService`, not in the frontend. "Check references LLM" runs only the LLM check
+(Flask proxy `POST /llm-check`, backend `POST /references/llm-check`), in which the local LLM
+searches the web for each reference.
+The LLM gets a `web_search` tool (OpenAI tool calling through LM Studio); the backend runs the
+searches with a local SearXNG instance (`docker-compose.yml`, no key; it forwards queries to
+Google, Bing, Brave, ...) and returns the results to the LLM, which ends with a JSON verdict
+(`prompts/llm_reference_search.md`).
+The verdict is not trusted on its own: `found` only stands when the LLM cites a URL that a search
+actually returned (title and URL are then taken from that result), `not_found` only after at least
+one successful search; otherwise the result is `unknown`. Every step (reasoning, searches with
+their results, answer, problems) is returned in `steps` and shown as the "LLM log", and written to
+the backend log (`LOG_LEVEL`, DEBUG adds each search result).
+Rejected search options: DuckDuckGo directly (no API, answers automated queries with a captcha)
+and the Brave Search API (no free plan since February 2026, card required).
+Not implemented yet: Semantic Scholar and the LLM relevance check.
 
 Adding a source: implement `ReferenceSource` (`clients/sources/base.py`) in its own file and append
 it in `_get_sources()` in `backend/api/deps.py` (mind the order). Services and frontend need no
@@ -155,6 +178,8 @@ python -m venv .venv && source .venv/bin/activate
 pip install -r requirements-dev.txt
 
 # Terminal 1: LM Studio -> load a model -> Developer tab -> Start Server
+# Web search for the LLM check (Docker Desktop must be running):
+docker compose up -d searxng                                         # http://localhost:8888
 # Terminal 2: backend
 uvicorn backend.main:app --reload --reload-dir backend --port 8000   # watch only backend/, not .venv
 # Terminal 3: frontend

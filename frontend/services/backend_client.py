@@ -95,6 +95,28 @@ class SourceCheck(BaseModel):
 
 class VerificationResult(BaseModel):
     checks: list[SourceCheck]
+    needs_llm_check: bool = False
+
+
+class WebSearchHit(BaseModel):
+    title: str
+    url: str
+    snippet: str = ""
+
+
+class LlmStep(BaseModel):
+    kind: str
+    text: str
+    query: str | None = None
+    hits: list[WebSearchHit] = []
+
+
+class LlmCheckResult(BaseModel):
+    status: str
+    url: str | None = None
+    title: str | None = None
+    explanation: str | None = None
+    steps: list[LlmStep] = []
 
 
 class BackendError(Exception):
@@ -145,6 +167,27 @@ class BackendClient:
 
         try:
             return VerificationResult.model_validate_json(response.content)
+        except ValidationError as exc:
+            raise BackendError("The backend returned an unexpected response.") from exc
+
+    def llm_check_reference(self, reference: Reference, timeout_seconds: float) -> LlmCheckResult:
+        """Let the LLM search the web for one reference. Slow: a local LLM takes minutes."""
+        try:
+            response = httpx.post(
+                f"{self._base_url}/references/llm-check",
+                json=reference.payload,
+                timeout=timeout_seconds,
+            )
+        except httpx.HTTPError as exc:
+            raise BackendUnavailableError(
+                "The backend is not reachable or the LLM check timed out."
+            ) from exc
+
+        if response.is_error:
+            raise BackendError(_error_message(response))
+
+        try:
+            return LlmCheckResult.model_validate_json(response.content)
         except ValidationError as exc:
             raise BackendError("The backend returned an unexpected response.") from exc
 

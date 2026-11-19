@@ -15,3 +15,7 @@ class ReferencesNotFoundError(ReferenceCheckError):
 
 class SourceError(ReferenceCheckError):
     """A reference source was unreachable or returned something unusable."""
+
+
+class LlmError(ReferenceCheckError):
+    """The LLM server was unreachable or returned something unusable."""
