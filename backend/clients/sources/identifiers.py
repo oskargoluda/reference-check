@@ -2,7 +2,6 @@
 
 import re
 
-# Four groups of four digits; the last character of the last group can be the check letter X.
 _ORCID_ID_RE = re.compile(r"\d{4}-\d{4}-\d{4}-\d{3}[\dX]")
 
 

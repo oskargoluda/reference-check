@@ -20,7 +20,6 @@ async def extract_references(
     settings: Annotated[Settings, Depends(get_settings)],
 ) -> ExtractedReferences:
     max_bytes = settings.max_upload_mb * 1024 * 1024
-    # Read one byte past the limit so an oversized file is detected without loading all of it.
     content = await file.read(max_bytes + 1)
     if len(content) > max_bytes:
         raise HTTPException(

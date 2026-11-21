@@ -9,7 +9,6 @@ from backend.core.config import get_settings
 
 
 def create_app() -> FastAPI:
-    # Uvicorn configures only its own loggers; without this the app's INFO logs are dropped.
     logging.basicConfig(
         level=get_settings().log_level.upper(),
         format="%(asctime)s %(levelname)s %(name)s: %(message)s",

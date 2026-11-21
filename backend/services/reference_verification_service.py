@@ -57,7 +57,6 @@ class ReferenceVerificationService:
                 message="The reference has too little data to search this source.",
             )
 
-        # A failing source must not hide the answers of the others.
         try:
             result = await source.search(reference)
         except SourceError as exc:

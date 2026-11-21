@@ -12,6 +12,7 @@ from backend.clients.sources.orcid import OrcidSource
 from backend.clients.web_search.searxng import SearxngSearch
 from backend.core.config import get_settings
 from backend.services.document_parser import DocumentParser
+from backend.services.footnote_extractor import FootnoteExtractor
 from backend.services.llm_reference_check_service import LlmReferenceCheckService
 from backend.services.reference_extraction_service import ReferenceExtractionService
 from backend.services.reference_extractor import ReferenceExtractor
@@ -21,7 +22,7 @@ _PROMPTS_DIR = Path(__file__).resolve().parent.parent / "prompts"
 
 
 def get_reference_extraction_service() -> ReferenceExtractionService:
-    return ReferenceExtractionService(DocumentParser(), ReferenceExtractor())
+    return ReferenceExtractionService(DocumentParser(), ReferenceExtractor(), FootnoteExtractor())
 
 
 @lru_cache

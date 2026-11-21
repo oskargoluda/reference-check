@@ -64,7 +64,6 @@ class LmStudioClient:
             message=ChatMessage(
                 role="assistant",
                 content=message.content,
-                # An empty list would make the next request invalid for some models.
                 tool_calls=message.tool_calls or None,
             ),
             reasoning=message.reasoning_content or None,

@@ -54,7 +54,7 @@ _BOOK_PUBLISHER_RE = re.compile(
 )
 _ET_AL_RE = re.compile(r"et\.?\s?al\.?", re.I)
 
-_FOOTER_RE = re.compile(r"^MNRAS\s?000, \d+–\d+ \(\d{4}\)")
+_FOOTER_RE = re.compile(r"^MNRAS\s?000, \d+–(?:\d+|\?\?) \(\d{4}\)")
 _NOISE_RE = [
     _FOOTER_RE,
     re.compile(r"^\d+\s+https?://"),

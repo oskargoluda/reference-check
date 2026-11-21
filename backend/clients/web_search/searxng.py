@@ -19,7 +19,6 @@ class _Result(BaseModel):
 
 class _Response(BaseModel):
     results: list[_Result] = []
-    # Pairs of [engine, reason], e.g. ["duckduckgo", "CAPTCHA"].
     unresponsive_engines: list[list[str]] = []
 
 
@@ -40,7 +39,6 @@ class SearxngSearch:
         self._http = RateLimitedHttpClient(self.name, timeout_seconds, min_interval_seconds)
 
     async def search(self, query: str) -> list[WebSearchHit]:
-        # 403 means the JSON format is not enabled in settings.yml; SourceError says HTTP 403.
         exchange = await self._http.get(
             self._url, {"q": query, "format": "json", "categories": self._categories}
         )
@@ -50,7 +48,6 @@ class SearxngSearch:
             raise SourceError("SearXNG returned a response in an unexpected format.") from exc
 
         if not response.results and response.unresponsive_engines:
-            # Every engine failing is not the same as "nothing exists": report it as an error.
             reasons = ", ".join(" ".join(engine) for engine in response.unresponsive_engines)
             raise SourceError(f"No search engine behind SearXNG answered ({reasons}).")
         return [

@@ -15,17 +15,14 @@ from backend.schemas.verification import SearchResult, SourceQuery, SourceRecord
 _TAG_RE = re.compile(r"<[^>]+>")
 _DOI_PREFIX_RE = re.compile(r"^https?://(?:dx\.)?doi\.org/", re.IGNORECASE)
 _VERSION_SUFFIX_RE = re.compile(r"v\d+$")
-# OpenAlex stores arXiv preprints under DataCite DOIs: 10.48550/arxiv.<id>.
 _ARXIV_DOI_RE = re.compile(r"^10\.48550/arxiv\.(.+)$", re.IGNORECASE)
 _API_KEY_RE = re.compile(r"(api_key=)[^&]*")
-# A long title only adds noise to the search.
 _MAX_QUERY_CHARS = 500
 _SELECT = "id,doi,title,publication_date,publication_year,authorships,primary_location,biblio"
 
 
 class _Author(BaseModel):
     display_name: str | None = None
-    # A URL ("https://orcid.org/0000-..."), present when OpenAlex knows the author's ORCID.
     orcid: str | None = None
 
 
@@ -81,7 +78,6 @@ class OpenAlexSource:
         self._http = RateLimitedHttpClient(self.name, timeout_seconds, min_interval_seconds)
 
     def can_search(self, reference: ParsedReference) -> bool:
-        # The raw citation string is not searched: OpenAlex matches titles, not whole citations.
         return bool(reference.doi or reference.arxiv_id or reference.title)
 
     async def search(self, reference: ParsedReference) -> SearchResult:
@@ -96,7 +92,6 @@ class OpenAlexSource:
         query = await self._http.get(
             f"{self._base_url}/https://doi.org/{quote(doi, safe='/')}",
             self._with_credentials({"select": _SELECT}),
-            # An unknown DOI is an answer ("no such work"), not a failure.
             allowed_statuses=frozenset({404}),
         )
         if query.status_code == 404:
@@ -109,7 +104,6 @@ class OpenAlexSource:
 
     async def _search_title(self, title: str) -> SearchResult:
         params = {
-            # Quotes would turn the title into a phrase query; operators are plain words here.
             "search.title": " ".join(title.replace('"', " ").split())[:_MAX_QUERY_CHARS],
             "per_page": str(self._max_results),
             "select": _SELECT,
@@ -139,7 +133,6 @@ def _to_records(works: list[_Work]) -> list[SourceRecord]:
     records: list[SourceRecord] = []
     for work in works:
         title = _clean(work.title) if work.title else ""
-        # A record without a title cannot be compared with anything.
         if not title:
             continue
         doi = _DOI_PREFIX_RE.sub("", work.doi) if work.doi else None

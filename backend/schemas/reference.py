@@ -11,6 +11,7 @@ class ReferenceType(StrEnum):
     IN_PRESS = "in_press"
     PROCEEDINGS = "proceedings"
     BOOK = "book"
+    WEB = "web"
     UNPARSED = "unparsed"
 
 
@@ -31,6 +32,7 @@ class ParsedReference(BaseModel):
     year: str | None = None
     journal: str | None = None
     volume: str | None = None
+    issue: str | None = None
     page: str | None = None
     page_kind: str | None = None
     arxiv_id: str | None = None
@@ -42,6 +44,7 @@ class ParsedReference(BaseModel):
     pages: str | None = None
     publisher: str | None = None
     doi: str | None = None
+    url: str | None = None
     issues: list[str] = []
 
 
@@ -51,5 +54,4 @@ class Reference(ParsedReference):
 
 class ExtractedReferences(BaseModel):
     references: list[Reference]
-    # Problems that only show up across the whole list, e.g. ambiguous author-year citations.
     issues: list[str] = []

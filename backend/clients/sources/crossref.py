@@ -13,7 +13,6 @@ from backend.schemas.reference import ParsedReference
 from backend.schemas.verification import SearchResult, SourceRecord
 
 _TAG_RE = re.compile(r"<[^>]+>")
-# Crossref ranks a whole citation string well, but a long one only adds noise.
 _MAX_QUERY_CHARS = 500
 _SELECT = "DOI,title,author,container-title,volume,page,article-number,issued"
 
@@ -23,9 +22,7 @@ class _Author(BaseModel):
 
     family: str | None = None
     given: str | None = None
-    # Organisations have only a name.
     name: str | None = None
-    # A URL ("https://orcid.org/0000-..."), present only when the publisher supplied it.
     orcid: str | None = Field(default=None, alias="ORCID")
 
 
@@ -87,7 +84,6 @@ class CrossrefSource:
         query = await self._http.get(
             f"{self._base_url}/{quote(doi, safe='/')}",
             self._polite_params({}),
-            # An unknown DOI is an answer ("no such work"), not a failure.
             allowed_statuses=frozenset({404}),
         )
         if query.status_code == 404:
@@ -121,7 +117,6 @@ def _to_records(works: list[_Work]) -> list[SourceRecord]:
     records: list[SourceRecord] = []
     for work in works:
         title = _clean(work.title[0]) if work.title else ""
-        # A record without a title cannot be compared with anything.
         if not title:
             continue
         records.append(
