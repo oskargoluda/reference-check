@@ -115,3 +115,33 @@ def test_raises_when_verification_is_rejected_by_the_backend() -> None:
 
     with pytest.raises(BackendError, match="500"):
         BackendClient(BASE_URL).verify_reference(Reference(index=1, raw_text="x", type="unparsed"))
+
+
+@respx.mock
+def test_keeps_the_orcid_ids_and_warnings_of_a_check() -> None:
+    respx.post(f"{BASE_URL}/references/verify").respond(
+        json={
+            "checks": [
+                {
+                    "source": "ORCID",
+                    "status": "found",
+                    "warnings": ["First author is not among the authors."],
+                    "record": {
+                        "url": "https://orcid.org/0000-0002-1825-0097",
+                        "title": "A study",
+                        "author_orcids": ["0000-0002-1825-0097"],
+                    },
+                }
+            ]
+        }
+    )
+
+    result = BackendClient(BASE_URL).verify_reference(
+        Reference(index=1, raw_text="Ge Z., 2014", type="journal")
+    )
+
+    check = result.checks[0]
+    assert check.warnings == ["First author is not among the authors."]
+    assert check.record is not None
+    assert check.record.author_orcids == ["0000-0002-1825-0097"]
+

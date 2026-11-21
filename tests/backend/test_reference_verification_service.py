@@ -135,3 +135,25 @@ async def test_a_later_source_gets_the_original_reference_when_nothing_was_found
     await make_service(FakeSource("First", []), second).verify(reference)
 
     assert second.seen == [reference]
+
+
+async def test_warns_when_a_found_record_has_other_authors_than_the_reference() -> None:
+    reference = REFERENCE.model_copy(update={"authors": [Author(raw="Smith J.", surname="Smith")]})
+    record = RECORD.model_copy(update={"authors": ["F. I. Aros"]})
+
+    result = await make_service(FakeSource("Fake", [record])).verify(reference)
+
+    [check] = result.checks
+    assert check.status is SourceStatus.FOUND  # a warning, not a verdict
+    assert len(check.warnings) == 1
+    assert "Smith" in check.warnings[0]
+
+
+async def test_does_not_warn_when_the_authors_agree() -> None:
+    reference = REFERENCE.model_copy(update={"authors": [Author(raw="Aros F.", surname="Aros")]})
+    record = RECORD.model_copy(update={"authors": ["F. I. Aros"]})
+
+    result = await make_service(FakeSource("Fake", [record])).verify(reference)
+
+    assert result.checks[0].warnings == []
+
