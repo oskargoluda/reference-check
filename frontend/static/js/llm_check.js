@@ -1,5 +1,3 @@
-// LLM check of one reference (the local LLM searches the web) and how its result is shown.
-// checks.js decides when it runs: one reference at a time, the LLM handles one conversation.
 (function () {
   "use strict";
 
@@ -36,7 +34,6 @@
   }
 
   function link(url, text) {
-    // Only http(s) links are made clickable, whatever the search engine returned.
     if (!/^https?:\/\//.test(url)) {
       return document.createTextNode(text);
     }

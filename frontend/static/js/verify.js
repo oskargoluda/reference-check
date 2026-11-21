@@ -1,5 +1,3 @@
-// Source check (Crossref, OpenAlex, arXiv, ORCID) of one reference and how its result is shown.
-// checks.js decides when it runs: one reference at a time, because the sources are rate limited.
 (function () {
   "use strict";
 
@@ -9,7 +7,6 @@
   }
   var verifyUrl = list.dataset.verifyUrl;
 
-  // The sources ticked in the checklist above the list; Crossref is always among them.
   function selectedSourcesUrl() {
     var params = new URLSearchParams();
     document.querySelectorAll("input[name=source]:checked").forEach(function (box) {
@@ -43,14 +40,11 @@
     try {
       readableUrl = decodeURIComponent(query.url.replace(/\+/g, " "));
     } catch (error) {
-      // Keep the raw URL when it is not valid percent-encoding.
     }
     details.appendChild(element("pre", "", "GET " + readableUrl + "\n\n" + query.response_body));
     return details;
   }
 
-  // Links to ORCID profiles. The link is built from the iD, never taken from the source, and an
-  // iD that does not look like one is skipped.
   function renderOrcidIds(ids) {
     var node = element("span", "check-details");
     var valid = ids.filter(function (id) { return /^\d{4}-\d{4}-\d{4}-\d{3}[\dX]$/.test(id); });
@@ -80,12 +74,10 @@
       box.appendChild(element("span", "check-details", check.message));
     }
 
-    // The work was found, but e.g. its authors differ from the cited ones.
     (check.warnings || []).forEach(function (warning) {
       box.appendChild(element("span", "check-warning", "⚠ " + warning));
     });
 
-    // Temporary debugging aid: what was asked of the source and what it answered.
     (check.queries || []).forEach(function (query) {
       box.appendChild(renderQuery(query));
     });
@@ -93,7 +85,6 @@
     var record = check.record;
     if (record) {
       var details = element("span", "check-details");
-      // Only http(s) links are made clickable, whatever the source returned.
       if (/^https?:\/\//.test(record.url)) {
         var link = element("a", "", record.title);
         link.href = record.url;
@@ -136,7 +127,6 @@
     container.replaceChildren(element("div", "check check-error", message));
   }
 
-  // Returns the backend's result, or null when the check failed or was stopped.
   async function verify(item, signal) {
     var container = item.querySelector(".verification");
     container.replaceChildren(element("div", "check", "Checking sources…"));

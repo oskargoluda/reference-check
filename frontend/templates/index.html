@@ -53,7 +53,6 @@
         data-verify-url="{{ url_for('pages.verify') }}"
         data-llm-check-url="{{ url_for('pages.llm_check') }}">
       {% for reference in references %}
-        {# Single quotes: tojson escapes ' but not ", so the attribute stays intact. #}
         <li data-reference='{{ reference.payload | tojson }}'>
           <p class="raw">{{ reference.raw_text }}</p>
           <p class="meta">
