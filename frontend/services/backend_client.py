@@ -18,6 +18,7 @@ class Reference(BaseModel):
     year: str | None = None
     journal: str | None = None
     volume: str | None = None
+    issue: str | None = None
     page: str | None = None
     page_kind: str | None = None
     arxiv_id: str | None = None
@@ -29,6 +30,7 @@ class Reference(BaseModel):
     pages: str | None = None
     publisher: str | None = None
     doi: str | None = None
+    url: str | None = None
     issues: list[str] = []
 
     @property
@@ -47,6 +49,7 @@ class Reference(BaseModel):
             ("Year", self.year),
             ("Journal", self.journal),
             ("Volume", self.volume),
+            ("Issue", self.issue),
             ("Page", self.page),
             ("Page kind", self.page_kind),
             ("arXiv", self.arxiv_id),
@@ -58,6 +61,7 @@ class Reference(BaseModel):
             ("Pages", self.pages),
             ("Publisher", self.publisher),
             ("DOI", self.doi),
+            ("URL", self.url),
         ]
         return [(label, value) for label, value in fields if value]
 

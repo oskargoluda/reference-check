@@ -15,9 +15,7 @@ class WebSearchHit(BaseModel):
 class LlmCheckStatus(StrEnum):
     FOUND = "found"
     NOT_FOUND = "not_found"
-    # The evidence did not settle it, or the LLM's answer could not be trusted.
     UNKNOWN = "unknown"
-    # The LLM server could not be used at all.
     ERROR = "error"
 
 

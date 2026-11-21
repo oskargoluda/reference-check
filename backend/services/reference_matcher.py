@@ -55,6 +55,7 @@ def _score(
         1.0 if _matches_volume_and_page(reference, record) else 0.0,
         _title_similarity(reference, record, title_threshold),
         1.0 if _title_is_in_raw_text(reference, record) else 0.0,
+        1.0 if _volume_and_page_are_in_raw_text(reference, record) else 0.0,
     ]
     best = max(scores)
     return best if best > 0 else None
@@ -105,6 +106,22 @@ def _title_is_in_raw_text(reference: ParsedReference, record: SourceRecord) -> b
     first_author_surname = record.authors[0].split()[-1]
     return f" {title} " in f" {_alnum(reference.raw_text, ' ')} " and _word_in(
         first_author_surname, [reference.raw_text]
+    )
+
+
+def _volume_and_page_are_in_raw_text(reference: ParsedReference, record: SourceRecord) -> bool:
+    """For references we could not parse that have no title ("Smith, J. 2009, ApJ, 697, L58").
+
+    The cited text contains the record's first author, volume and first page as whole words.
+    """
+    if reference.volume or not (record.authors and record.volume and record.page):
+        return False
+    words = f" {_alnum(reference.raw_text, ' ')} "
+    first_author_surname = record.authors[0].split()[-1]
+    return (
+        f" {_alnum(record.volume)} " in words
+        and f" {_alnum(_first_page(record.page))} " in words
+        and _word_in(first_author_surname, [reference.raw_text])
     )
 
 

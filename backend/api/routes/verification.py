@@ -12,7 +12,6 @@ from backend.services.reference_verification_service import ReferenceVerificatio
 
 router = APIRouter(prefix="/references", tags=["references"])
 
-# It recovers the title and DOI that the other sources search by, so it is never left out.
 _REQUIRED_SOURCE = CrossrefSource.name
 
 
@@ -25,7 +24,6 @@ async def verify_reference(
         Query(alias="source", description="Check only these sources; omit for all of them."),
     ] = None,
 ) -> VerificationResult:
-    # One reference per call: the sources are rate limited, so the frontend paces the requests.
     if sources is None:
         return await service.verify(reference)
     unknown = sorted(set(sources) - set(service.source_names))

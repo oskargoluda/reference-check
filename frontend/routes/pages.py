@@ -13,8 +13,6 @@ from frontend.services.backend_client import (
 
 bp = Blueprint("pages", __name__)
 
-# The sources the backend checks, in its order. Crossref cannot be switched off: it recovers the
-# title and DOI the other sources search by. A name the backend does not know is rejected there.
 SOURCES = (
     {"name": "Crossref", "required": True},
     {"name": "OpenAlex", "required": False},

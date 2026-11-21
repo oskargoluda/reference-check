@@ -25,9 +25,7 @@ from backend.schemas.verification import SearchResult, SourceQuery, SourceRecord
 _TAG_RE = re.compile(r"<[^>]+>")
 _DOI_PREFIX_RE = re.compile(r"^https?://(?:dx\.)?doi\.org/", re.IGNORECASE)
 _NON_ALNUM_RE = re.compile(r"[^0-9a-z]+")
-# A long title only adds noise to the search.
 _MAX_QUERY_CHARS = 500
-# `/works` of a prolific researcher is hundreds of kB; the exchange is sent to the browser.
 _MAX_STORED_BODY_CHARS = 2000
 _UNEXPECTED_FORMAT = "ORCID returned a response in an unexpected format."
 
@@ -49,7 +47,6 @@ class _SearchHit(_Model):
 
 
 class _SearchResponse(_Model):
-    # `null` when nothing matched.
     result: list[_SearchHit] | None = None
 
 
@@ -141,8 +138,6 @@ class OrcidSource:
         return await self._search_title(reference.title or "")
 
     async def _search_doi(self, doi: str) -> SearchResult:
-        # `doi-self` matches works that are this DOI; `digital-object-ids` also matches works
-        # that merely belong to it (a chapter "part-of" a book).
         profiles, queries = await self._find_profiles(f'doi-self:"{_escape(doi)}"')
         for orcid_id in profiles:
             groups, works_query = await self._works(orcid_id)
@@ -154,7 +149,6 @@ class OrcidSource:
                 continue
             detail, detail_query = await self._detail(orcid_id, summary.put_code)
             queries.append(detail_query)
-            # Everybody who holds the work is, in practice, one of its authors.
             record = _to_record(summary, detail, orcid_id, profiles)
             return SearchResult(records=[record] if record else [], queries=queries)
         return SearchResult(records=[], queries=queries)
@@ -166,7 +160,6 @@ class OrcidSource:
         for orcid_id in profiles:
             groups, works_query = await self._works(orcid_id)
             queries.append(works_query)
-            # Only a cheap pre-filter: a profile lists hundreds of works. The matcher decides.
             summary = next(
                 (
                     s
@@ -202,7 +195,6 @@ class OrcidSource:
             f"{self._base_url}/{orcid_id}/works",
             {},
             headers=await self._auth_headers(),
-            # Large, and a profile is rarely asked for twice.
             cache=False,
         )
         try:
@@ -264,7 +256,6 @@ def _to_record(
     summary: _WorkSummary, detail: _WorkDetail, orcid_id: str, profile_ids: list[str]
 ) -> SourceRecord | None:
     title = _title_of(summary)
-    # A record without a title cannot be compared with anything.
     if not title:
         return None
     contributors = (detail.contributors.contributor if detail.contributors else None) or []

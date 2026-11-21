@@ -189,3 +189,67 @@ def test_raises_when_there_is_no_references_heading() -> None:
 def test_raises_when_the_references_section_is_empty() -> None:
     with pytest.raises(ReferencesNotFoundError):
         extract("References\n\n")
+
+
+def test_parses_an_aas_style_list() -> None:
+    text = """References
+Anderson, J., Piotto, G., King, I. R., et al. 2009, ApJ, 697, L58
+Scalco, M., Libralato, M., Gerasimov, R., et al. 2024b, A&A, 689, A59
+van Saders, J. L. & Pinsonneault, M. H. 2012, ApJ, 751, 98
+"""
+
+    references = ReferenceExtractor().extract(text).references
+
+    assert [(r.type, r.authors[0].surname, r.journal, r.volume, r.page) for r in references] == [
+        (ReferenceType.JOURNAL, "Anderson", "ApJ", "697", "L58"),
+        (ReferenceType.JOURNAL, "Scalco", "A&A", "689", "A59"),
+        (ReferenceType.JOURNAL, "van Saders", "ApJ", "751", "98"),
+    ]
+
+
+def test_reads_a_doi_on_the_line_after_an_entry() -> None:
+    text = """References
+Bekki, K., Couch, W. J., Beasley, M. A., et al. 2004, ApJ, 610, L93.
+doi:10.1086/423372
+Bellini, A., Anderson, J., & Bedin, L. R. 2011, PASP, 123, 622.
+doi:10.1086/659878
+"""
+
+    assert [r.doi for r in ReferenceExtractor().extract(text).references] == [
+        "10.1086/423372",
+        "10.1086/659878",
+    ]
+
+
+def test_reads_a_doi_at_the_end_of_an_mnras_entry() -> None:
+    text = (
+        "References\nSmith J., 2020, MNRAS, 464, L36\nDoe A., 2021, ApJ, 900, 12, doi:10.3847/abc\n"
+    )
+
+    assert [r.doi for r in ReferenceExtractor().extract(text).references] == [None, "10.3847/abc"]
+
+
+def test_splits_an_unnumbered_list_with_initials_first() -> None:
+    text = """References
+H. Gao and E. Kasneci. Eye-tracking-based prediction of user experience. In Computer
+Graphics Forum, vol. 41, pp. 589-599. Wiley, 2022. 1
+K. Grauman, A. Westbury, E. Byrne, Z. Chavis, A. Furnari, R. Girdhar, J. Hamburger,
+H. Jiang, M. Liu, X. Liu, et al. Ego4d: Around the world. In CVPR, pp. 18995-19012, 2022. 2
+"""
+
+    references = ReferenceExtractor().extract(text).references
+
+    assert [(r.authors[0].surname, r.year) for r in references] == [
+        ("Gao", "2022"),
+        ("Grauman", "2022"),
+    ]
+
+
+def test_uses_a_notes_heading_only_without_a_references_heading() -> None:
+    notes = (
+        "Notes\n1. Daly, M. (2022). Depression. JAMA, 70, 4.\n2. Fang, M. (2024). X. JAMA, 3, 1.\n"
+    )
+    both = "References\n[1] First. 2020.\n[2] Second. 2021.\nNotes\n1. A comment.\n"
+
+    assert len(extract(notes)) == 2
+    assert extract(both) == ["First. 2020.", "Second. 2021. Notes 1. A comment."]

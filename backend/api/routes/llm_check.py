@@ -17,5 +17,4 @@ async def llm_check_reference(
     reference: Reference,
     service: Annotated[LlmReferenceCheckService, Depends(get_llm_reference_check_service)],
 ) -> LlmCheckResult:
-    # One reference per call: a local LLM answers slowly, so the frontend sends them one by one.
     return await service.check(reference)

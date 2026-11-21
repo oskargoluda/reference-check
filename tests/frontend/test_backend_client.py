@@ -33,6 +33,18 @@ def test_returns_the_parsed_references() -> None:
     assert result.issues == ["inconsistent surname spelling: ['Smith', 'Smíth']"]
 
 
+def test_shows_the_issue_and_the_url_of_a_reference() -> None:
+    reference = Reference(
+        index=1, raw_text="x", type="web", volume="25", issue="4", url="https://example.org"
+    )
+
+    assert reference.details == [
+        ("Volume", "25"),
+        ("Issue", "4"),
+        ("URL", "https://example.org"),
+    ]
+
+
 @respx.mock
 def test_raises_when_the_backend_response_has_an_unexpected_shape() -> None:
     respx.post(f"{BASE_URL}/references/extract").mock(

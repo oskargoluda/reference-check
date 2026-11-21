@@ -83,7 +83,7 @@ def test_rejects_a_record_without_volume_and_page() -> None:
 
 
 def test_rejects_author_and_year_alone_without_volume_or_page() -> None:
-    reference = journal_reference(volume=None, page=None)
+    reference = journal_reference(raw_text="Aros F. I., 2023, MNRAS", volume=None, page=None)
 
     assert find_match(reference, [record()], THRESHOLD) is None
 
@@ -107,6 +107,18 @@ def test_matches_by_doi_ignoring_case_and_trailing_punctuation() -> None:
 
 def test_rejects_a_different_doi() -> None:
     reference = ParsedReference(raw_text="x", doi="10.1/other")
+
+    assert find_match(reference, [record()], THRESHOLD) is None
+
+
+def test_matches_an_unparsed_citation_containing_author_volume_and_first_page() -> None:
+    reference = ParsedReference(raw_text="Aros, F. I., et al. 2023, MNRAS, 525, 3136")
+
+    assert find_match(reference, [record()], THRESHOLD) is not None
+
+
+def test_rejects_an_unparsed_citation_with_another_first_page() -> None:
+    reference = ParsedReference(raw_text="Aros, F. I., et al. 2023, MNRAS, 525, 3137")
 
     assert find_match(reference, [record()], THRESHOLD) is None
 

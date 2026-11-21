@@ -7,7 +7,6 @@ from pydantic import BaseModel
 
 class FunctionCall(BaseModel):
     name: str
-    # A JSON object as a string, as the model produced it; it may well be malformed.
     arguments: str
 
 
@@ -27,7 +26,6 @@ class ChatMessage(BaseModel):
 class ToolFunction(BaseModel):
     name: str
     description: str
-    # JSON Schema of the arguments, generated from a Pydantic model.
     parameters: dict[str, object]
 
 
@@ -38,5 +36,4 @@ class ToolDefinition(BaseModel):
 
 class ChatReply(BaseModel):
     message: ChatMessage
-    # What a reasoning model thought before answering. Logged, never sent back to the model.
     reasoning: str | None = None

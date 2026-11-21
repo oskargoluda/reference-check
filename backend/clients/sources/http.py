@@ -23,10 +23,8 @@ class RateLimitedHttpClient:
         self._timeout_seconds = timeout_seconds
         self._min_interval_seconds = min_interval_seconds
         self._headers = {"User-Agent": "reference-check", **(headers or {})}
-        # Sources allow only a request every so often, so all requests go through one lock.
         self._lock = asyncio.Lock()
         self._last_request_at: float | None = None
-        # Identical lookups (e.g. the same reference cited twice) are answered without a request.
         self._cache: dict[tuple[str, tuple[tuple[str, str], ...]], SourceQuery] = {}
 
     async def get(
@@ -51,7 +49,6 @@ class RateLimitedHttpClient:
         async with self._lock:
             response = await self._send(url, params, headers)
             if response.status_code == httpx.codes.TOO_MANY_REQUESTS:
-                # One bounded retry after a longer pause; then give up on this reference.
                 await asyncio.sleep(max(self._min_interval_seconds, 1.0) * 2)
                 response = await self._send(url, params, headers)
 

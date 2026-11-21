@@ -29,8 +29,6 @@ class ArxivSource:
         self._http = RateLimitedHttpClient(self.name, timeout_seconds, min_interval_seconds)
 
     def can_search(self, reference: ParsedReference) -> bool:
-        # No query on authors + journal: arXiv rarely has a journal reference, so such a search
-        # would report works that are on arXiv as missing.
         return bool(reference.arxiv_id or reference.title)
 
     async def search(self, reference: ParsedReference) -> SearchResult:
@@ -66,7 +64,6 @@ def _parse_feed(xml_text: str) -> list[SourceRecord]:
 
 def _parse_entry(entry: ET.Element) -> SourceRecord | None:
     url = _text(entry, f"{_ATOM}id")
-    # A bad id_list does not give an empty feed: arXiv returns one "Error" entry instead.
     if not url or "/api/errors" in url:
         return None
 

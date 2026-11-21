@@ -51,7 +51,7 @@ async def test_returns_the_works_crossref_finds() -> None:
 
     result = await make_source().search(reference())
 
-    [record] = result.records  # the entry without a title is skipped
+    [record] = result.records
     assert record.title == "Early disc accretion as the origin of abundance anomalies"
     assert record.authors == ["N. Bastian", "H. J. G. L. M. Lamers"]
     assert record.container == "Monthly Notices of the Royal Astronomical Society"

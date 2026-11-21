@@ -57,7 +57,6 @@ class _CheckLog:
         self._reference_index = reference_index
         self.steps: list[LlmStep] = []
         self.searches = 0
-        # Result URLs the LLM has seen: a "found" verdict must cite one of them.
         self.hits_by_url: dict[str, WebSearchHit] = {}
 
     def add(
@@ -140,7 +139,6 @@ class LlmReferenceCheckService:
             verdict = _parsed_verdict(content)
             if verdict is not None:
                 return verdict
-            # LLM output is untrusted: one retry for a malformed answer, then give up.
             if retried:
                 return None
             retried = True
@@ -187,7 +185,6 @@ def _result(verdict: LlmVerdict | None, log: _CheckLog) -> LlmCheckResult:
                 f"search results. Its explanation: {verdict.explanation}",
                 steps=log.steps,
             )
-        # Title and URL come from the search result, not from the LLM's retelling of it.
         return LlmCheckResult(
             status=LlmCheckStatus.FOUND,
             url=hit.url,

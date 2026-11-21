@@ -33,6 +33,13 @@ def test_index_shows_the_upload_form(client: FlaskClient) -> None:
     assert b"Upload PDF" in response.data
 
 
+def test_pages_load_the_script_that_prevents_form_resubmission_on_refresh(
+    client: FlaskClient,
+) -> None:
+    assert b"js/history.js" in client.get("/").data
+    assert client.get("/static/js/history.js").status_code == 200
+
+
 def test_lists_the_references_returned_by_the_backend(
     client: FlaskClient, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -54,7 +61,7 @@ def test_lists_the_references_returned_by_the_backend(
     response = post_pdf(client)
 
     assert response.status_code == 200
-    assert b"First &lt;b&gt;ref&lt;/b&gt;" in response.data  # output is escaped
+    assert b"First &lt;b&gt;ref&lt;/b&gt;" in response.data
     assert b"Second" in response.data
     assert b"MNRAS" in response.data
     assert b"full journal name instead of abbreviation" in response.data
@@ -106,7 +113,6 @@ def test_marks_each_reference_for_verification(
     assert b'data-verify-url="/verify"' in response.data
     assert b"data-reference='" in response.data
     assert b"js/verify.js" in response.data
-    # tojson escapes the apostrophe, so it cannot end the single-quoted attribute early.
     assert b"Smith & Co's" not in response.data
 
 
@@ -156,7 +162,7 @@ def test_shows_a_checklist_of_sources_with_crossref_fixed_and_everything_ticked(
 
     for name in ("Crossref", "OpenAlex", "arXiv", "ORCID"):
         assert f'name="source" value="{name}" checked' in html
-    assert 'value="Crossref" checked disabled' in html  # always used, cannot be unticked
+    assert 'value="Crossref" checked disabled' in html
     assert 'value="OpenAlex" checked disabled' not in html
     assert 'id="use-llm" checked' in html
 
