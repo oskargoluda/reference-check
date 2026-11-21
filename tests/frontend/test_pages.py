@@ -116,7 +116,7 @@ def test_verify_returns_the_backend_result_as_json(
     result = VerificationResult.model_validate(
         {"checks": [{"source": "arXiv", "status": "not_found"}]}
     )
-    monkeypatch.setattr(BackendClient, "verify_reference", lambda self, reference: result)
+    monkeypatch.setattr(BackendClient, "verify_reference", lambda self, reference, sources: result)
 
     response = client.post("/verify", json={"index": 1, "raw_text": "x", "type": "unparsed"})
 
@@ -133,7 +133,9 @@ def test_verify_rejects_an_invalid_reference(client: FlaskClient) -> None:
 def test_verify_returns_502_when_the_backend_is_unreachable(
     client: FlaskClient, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    def fail(self: BackendClient, reference: Reference) -> VerificationResult:
+    def fail(
+        self: BackendClient, reference: Reference, sources: list[str] | None
+    ) -> VerificationResult:
         raise BackendUnavailableError("The backend is not reachable. Is it running?")
 
     monkeypatch.setattr(BackendClient, "verify_reference", fail)
@@ -142,3 +144,38 @@ def test_verify_returns_502_when_the_backend_is_unreachable(
 
     assert response.status_code == 502
     assert "not reachable" in response.get_json()["error"]
+
+
+def test_shows_a_checklist_of_sources_with_crossref_fixed_and_everything_ticked(
+    client: FlaskClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    result = ExtractedReferences(references=[Reference(index=1, raw_text="x", type="unparsed")])
+    monkeypatch.setattr(BackendClient, "extract_references", lambda self, filename, content: result)
+
+    html = post_pdf(client).data.decode()
+
+    for name in ("Crossref", "OpenAlex", "arXiv", "ORCID"):
+        assert f'name="source" value="{name}" checked' in html
+    assert 'value="Crossref" checked disabled' in html  # always used, cannot be unticked
+    assert 'value="OpenAlex" checked disabled' not in html
+    assert 'id="use-llm" checked' in html
+
+
+def test_verify_passes_the_chosen_sources_to_the_backend(
+    client: FlaskClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    seen: list[list[str] | None] = []
+
+    def fake(self: BackendClient, reference: Reference, sources: list[str] | None) -> object:
+        seen.append(sources)
+        return VerificationResult(checks=[])
+
+    monkeypatch.setattr(BackendClient, "verify_reference", fake)
+
+    response = client.post(
+        "/verify?source=Crossref&source=ORCID",
+        json={"index": 1, "raw_text": "x", "type": "unparsed"},
+    )
+
+    assert response.status_code == 200
+    assert seen == [["Crossref", "ORCID"]]

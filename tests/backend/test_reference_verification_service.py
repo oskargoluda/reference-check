@@ -135,3 +135,56 @@ async def test_a_later_source_gets_the_original_reference_when_nothing_was_found
     await make_service(FakeSource("First", []), second).verify(reference)
 
     assert second.seen == [reference]
+
+
+async def test_warns_when_a_found_record_has_other_authors_than_the_reference() -> None:
+    reference = REFERENCE.model_copy(update={"authors": [Author(raw="Smith J.", surname="Smith")]})
+    record = RECORD.model_copy(update={"authors": ["F. I. Aros"]})
+
+    result = await make_service(FakeSource("Fake", [record])).verify(reference)
+
+    [check] = result.checks
+    assert check.status is SourceStatus.FOUND  # a warning, not a verdict
+    assert len(check.warnings) == 1
+    assert "Smith" in check.warnings[0]
+
+
+async def test_does_not_warn_when_the_authors_agree() -> None:
+    reference = REFERENCE.model_copy(update={"authors": [Author(raw="Aros F.", surname="Aros")]})
+    record = RECORD.model_copy(update={"authors": ["F. I. Aros"]})
+
+    result = await make_service(FakeSource("Fake", [record])).verify(reference)
+
+    assert result.checks[0].warnings == []
+
+
+async def test_only_checks_the_named_sources() -> None:
+    first = RecordingSource("First", [RECORD])
+    second = RecordingSource("Second", [RECORD])
+
+    result = await make_service(first, second).verify(REFERENCE, only={"Second"})
+
+    assert [check.source for check in result.checks] == ["Second"]
+    assert (first.seen, len(second.seen)) == ([], 1)
+
+
+async def test_checks_every_source_when_none_are_named() -> None:
+    result = await make_service(FakeSource("A", [RECORD]), FakeSource("B", [RECORD])).verify(
+        REFERENCE
+    )
+
+    assert [check.source for check in result.checks] == ["A", "B"]
+
+
+async def test_a_source_that_was_left_out_does_not_count_as_found() -> None:
+    service = make_service(FakeSource("A", [RECORD]), FakeSource("B", [RECORD]))
+
+    full = await service.verify(REFERENCE)
+    partial = await service.verify(REFERENCE, only={"A"})
+
+    # Two sources found it (LLM limit is 1); one source alone is not enough to settle it.
+    assert (full.needs_llm_check, partial.needs_llm_check) == (False, True)
+
+
+def test_lists_the_names_of_its_sources_in_order() -> None:
+    assert make_service(FakeSource("A"), FakeSource("B")).source_names == ["A", "B"]

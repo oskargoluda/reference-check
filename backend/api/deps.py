@@ -8,6 +8,7 @@ from backend.clients.sources.arxiv import ArxivSource
 from backend.clients.sources.base import ReferenceSource
 from backend.clients.sources.crossref import CrossrefSource
 from backend.clients.sources.openalex import OpenAlexSource
+from backend.clients.sources.orcid import OrcidSource
 from backend.clients.web_search.searxng import SearxngSearch
 from backend.core.config import get_settings
 from backend.services.document_parser import DocumentParser
@@ -29,7 +30,8 @@ def _get_sources() -> tuple[ReferenceSource, ...]:
 
     The order matters: a source can only use what the ones before it found. Crossref goes first
     because it recovers the title of a reference; OpenAlex then looks the work up by DOI or title,
-    and arXiv, the slowest, comes last because it can only search by title or arXiv id.
+    and arXiv, the slowest, can only search by title or arXiv id. ORCID comes last: it needs the
+    DOI (or title) that the sources before it recovered.
     To add a source, append it here.
     """
     settings = get_settings()
@@ -54,6 +56,16 @@ def _get_sources() -> tuple[ReferenceSource, ...]:
             timeout_seconds=settings.arxiv_timeout_seconds,
             min_interval_seconds=settings.arxiv_min_interval_seconds,
             max_results=settings.arxiv_max_results,
+        ),
+        OrcidSource(
+            base_url=settings.orcid_base_url,
+            token_url=settings.orcid_token_url,
+            timeout_seconds=settings.orcid_timeout_seconds,
+            min_interval_seconds=settings.orcid_min_interval_seconds,
+            max_results=settings.orcid_max_results,
+            title_match_threshold=settings.title_match_threshold,
+            client_id=settings.orcid_client_id,
+            client_secret=settings.orcid_client_secret,
         ),
     )
 

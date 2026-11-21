@@ -1,6 +1,6 @@
 from backend.schemas.reference import Author, ParsedReference
 from backend.schemas.verification import SourceRecord
-from backend.services.reference_matcher import find_match
+from backend.services.reference_matcher import author_mismatch, find_match
 
 THRESHOLD = 0.9
 
@@ -184,3 +184,29 @@ def test_matches_an_unparsed_reference_with_a_hyphenated_surname() -> None:
     )
 
     assert find_match(reference, [candidate], THRESHOLD) is not None
+
+
+def test_author_mismatch_is_silent_when_the_first_author_is_listed() -> None:
+    assert (
+        author_mismatch(journal_reference(), record(authors=["E. Vesperini", "F. I. Aros"])) is None
+    )
+
+
+def test_author_mismatch_ignores_case_and_accents() -> None:
+    reference = journal_reference(authors=[Author(raw="Šimon J.", surname="Šimon")])
+
+    assert author_mismatch(reference, record(authors=["Jan SIMON"])) is None
+
+
+def test_author_mismatch_warns_when_the_first_author_is_not_listed() -> None:
+    reference = journal_reference(authors=[Author(raw="Smith J.", surname="Smith")])
+
+    warning = author_mismatch(reference, record())
+
+    assert warning is not None
+    assert "Smith" in warning
+
+
+def test_author_mismatch_is_silent_when_either_side_has_no_authors() -> None:
+    assert author_mismatch(journal_reference(authors=[]), record()) is None
+    assert author_mismatch(journal_reference(), record(authors=[])) is None

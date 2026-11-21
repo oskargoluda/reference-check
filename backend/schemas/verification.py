@@ -27,6 +27,8 @@ class SourceRecord(BaseModel):
     container: str | None = None
     volume: str | None = None
     page: str | None = None
+    # ORCID iDs ("0000-0002-1825-0097") of people the source ties to the work.
+    author_orcids: list[str] = []
 
 
 class SourceQuery(BaseModel):
@@ -47,6 +49,8 @@ class SourceCheck(BaseModel):
     status: SourceStatus
     record: SourceRecord | None = None
     message: str | None = None
+    # The work was found, but something about it deserves a look, e.g. different authors.
+    warnings: list[str] = []
     queries: list[SourceQuery] = []
 
 

@@ -29,6 +29,20 @@ def find_match(
     return best
 
 
+def author_mismatch(reference: ParsedReference, record: SourceRecord) -> str | None:
+    """A warning when the record lists authors but the reference's first author is not among them.
+
+    A matching DOI with other authors is the mark of an invented citation. Nothing is said when
+    either side has no authors to compare (many ORCID works list no contributors).
+    """
+    if not (reference.authors and reference.authors[0].surname and record.authors):
+        return None
+    surname = reference.authors[0].surname
+    if _word_in(surname, record.authors):
+        return None
+    return f'First author "{surname}" of the reference is not among the authors of this record.'
+
+
 def _score(
     reference: ParsedReference, record: SourceRecord, title_threshold: float
 ) -> float | None:

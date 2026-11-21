@@ -7,6 +7,7 @@ from urllib.parse import quote
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
 from backend.clients.sources.http import RateLimitedHttpClient
+from backend.clients.sources.identifiers import bare_orcid_ids
 from backend.core.exceptions import SourceError
 from backend.schemas.reference import ParsedReference
 from backend.schemas.verification import SearchResult, SourceRecord
@@ -18,10 +19,14 @@ _SELECT = "DOI,title,author,container-title,volume,page,article-number,issued"
 
 
 class _Author(BaseModel):
+    model_config = ConfigDict(populate_by_name=True)
+
     family: str | None = None
     given: str | None = None
     # Organisations have only a name.
     name: str | None = None
+    # A URL ("https://orcid.org/0000-..."), present only when the publisher supplied it.
+    orcid: str | None = Field(default=None, alias="ORCID")
 
 
 class _Issued(BaseModel):
@@ -130,6 +135,7 @@ def _to_records(works: list[_Work]) -> list[SourceRecord]:
                 container=_clean(work.container_title[0]) if work.container_title else None,
                 volume=work.volume,
                 page=work.page or work.article_number,
+                author_orcids=bare_orcid_ids([a.orcid for a in work.author]),
             )
         )
     return records

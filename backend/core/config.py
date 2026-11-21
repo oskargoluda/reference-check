@@ -34,6 +34,19 @@ class Settings(BaseSettings):
     # A free key: openalex.org/settings/api
     openalex_api_key: str | None = None
 
+    orcid_base_url: str = "https://pub.orcid.org/v3.0"
+    orcid_token_url: str = "https://orcid.org/oauth/token"
+    orcid_timeout_seconds: float = 15.0
+    # The public API allows 12 requests per second, anonymous and registered alike.
+    orcid_min_interval_seconds: float = 0.1
+    # How many of the profiles found by the search are inspected for the work.
+    orcid_max_results: int = 3
+    # Optional, and only used together. Without them the anonymous API answers, with a daily quota
+    # of 25k reads per IP address instead of 100k per client.
+    # Free credentials: orcid.org/developer-tools (public API)
+    orcid_client_id: str | None = None
+    orcid_client_secret: str | None = None
+
     title_match_threshold: float = 0.9
     # "Check references" also asks the LLM about a reference that at most this many sources found:
     # one source alone can be a false match, none at all may be a gap in the sources.

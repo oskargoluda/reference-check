@@ -183,3 +183,21 @@ def test_can_search_when_there_is_a_citation_or_a_doi(
     candidate: ParsedReference, expected: bool
 ) -> None:
     assert make_source().can_search(candidate) is expected
+
+
+@respx.mock
+async def test_returns_the_orcid_ids_of_the_authors_without_the_url() -> None:
+    work = {
+        "DOI": "10.1/x",
+        "title": ["A study"],
+        "author": [
+            {"given": "N.", "family": "Bastian", "ORCID": "https://orcid.org/0000-0002-1825-0097"},
+            {"given": "H.", "family": "Lamers", "ORCID": "not an orcid"},
+            {"given": "A.", "family": "Other"},
+        ],
+    }
+    respx.get(f"{URL}/10.1/x").respond(json={"message": work})
+
+    result = await make_source().search(reference(doi="10.1/x"))
+
+    assert result.records[0].author_orcids == ["0000-0002-1825-0097"]

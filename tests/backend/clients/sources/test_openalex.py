@@ -189,3 +189,24 @@ def test_can_search_when_there_is_a_title_a_doi_or_an_arxiv_id(
     candidate: ParsedReference, expected: bool
 ) -> None:
     assert make_source().can_search(candidate) is expected
+
+
+@respx.mock
+async def test_returns_the_orcid_ids_of_the_authors_without_the_url() -> None:
+    work = {
+        **WORK,
+        "authorships": [
+            {
+                "author": {
+                    "display_name": "Zhishuai Ge",
+                    "orcid": "https://orcid.org/0000-0002-1825-0097",
+                }
+            },
+            {"author": {"display_name": "S. L. Bi", "orcid": None}},
+        ],
+    }
+    respx.get(URL).respond(json={"results": [work]})
+
+    result = await make_source().search(reference(title="Asteroseismic analysis"))
+
+    assert result.records[0].author_orcids == ["0000-0002-1825-0097"]

@@ -7,6 +7,7 @@ from urllib.parse import quote
 from pydantic import BaseModel, ValidationError
 
 from backend.clients.sources.http import RateLimitedHttpClient
+from backend.clients.sources.identifiers import bare_orcid_ids
 from backend.core.exceptions import SourceError
 from backend.schemas.reference import ParsedReference
 from backend.schemas.verification import SearchResult, SourceQuery, SourceRecord
@@ -24,6 +25,8 @@ _SELECT = "id,doi,title,publication_date,publication_year,authorships,primary_lo
 
 class _Author(BaseModel):
     display_name: str | None = None
+    # A URL ("https://orcid.org/0000-..."), present when OpenAlex knows the author's ORCID.
+    orcid: str | None = None
 
 
 class _Authorship(BaseModel):
@@ -155,6 +158,7 @@ def _to_records(works: list[_Work]) -> list[SourceRecord]:
                 container=venue.display_name if venue else None,
                 volume=work.biblio.volume if work.biblio else None,
                 page=_pages(work.biblio),
+                author_orcids=bare_orcid_ids([a.author.orcid for a in work.authorships]),
             )
         )
     return records

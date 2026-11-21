@@ -1,12 +1,12 @@
 """Looks a reference up in every configured source and reports what each one found."""
 
-from collections.abc import Sequence
+from collections.abc import Collection, Sequence
 
 from backend.clients.sources.base import ReferenceSource
 from backend.core.exceptions import SourceError
 from backend.schemas.reference import ParsedReference
 from backend.schemas.verification import SourceCheck, SourceRecord, SourceStatus, VerificationResult
-from backend.services.reference_matcher import find_match
+from backend.services.reference_matcher import author_mismatch, find_match
 
 
 class ReferenceVerificationService:
@@ -20,8 +20,17 @@ class ReferenceVerificationService:
         self._title_match_threshold = title_match_threshold
         self._llm_check_max_found_sources = llm_check_max_found_sources
 
-    async def verify(self, reference: ParsedReference) -> VerificationResult:
+    @property
+    def source_names(self) -> list[str]:
+        return [source.name for source in self._sources]
+
+    async def verify(
+        self, reference: ParsedReference, only: Collection[str] | None = None
+    ) -> VerificationResult:
         """Check the sources in order; what one finds is handed to the next ones.
+
+        `only` limits the check to the sources with these names (None: all). A source left out
+        has no entry in the result, as if it did not exist.
 
         Most references have no title (MNRAS style), which arXiv cannot search without. A source
         earlier in the list (Crossref) can recover it, so the order of `sources` matters.
@@ -29,6 +38,8 @@ class ReferenceVerificationService:
         """
         checks: list[SourceCheck] = []
         for source in self._sources:
+            if only is not None and source.name not in only:
+                continue
             check = await self._check(source, reference)
             checks.append(check)
             if check.record is not None:
@@ -57,8 +68,13 @@ class ReferenceVerificationService:
             return SourceCheck(
                 source=source.name, status=SourceStatus.NOT_FOUND, queries=result.queries
             )
+        warning = author_mismatch(reference, match)
         return SourceCheck(
-            source=source.name, status=SourceStatus.FOUND, record=match, queries=result.queries
+            source=source.name,
+            status=SourceStatus.FOUND,
+            record=match,
+            warnings=[warning] if warning else [],
+            queries=result.queries,
         )
 
 

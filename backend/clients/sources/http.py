@@ -34,21 +34,26 @@ class RateLimitedHttpClient:
         url: str,
         params: dict[str, str],
         allowed_statuses: frozenset[int] = frozenset(),
+        headers: dict[str, str] | None = None,
+        cache: bool = True,
     ) -> SourceQuery:
         """GET and return the exchange. Raises SourceError on any other error status.
 
         `allowed_statuses` lists error codes that are a normal answer, e.g. 404 for an unknown DOI.
+        `headers` are added for this request only (a token that is not known at construction).
+        They are not part of the cache key, so they must not change what the server answers.
+        `cache=False` skips the cache for large responses, which would fill the memory.
         """
         key = (url, tuple(sorted(params.items())))
-        if key in self._cache:
+        if cache and key in self._cache:
             return self._cache[key]
 
         async with self._lock:
-            response = await self._send(url, params)
+            response = await self._send(url, params, headers)
             if response.status_code == httpx.codes.TOO_MANY_REQUESTS:
                 # One bounded retry after a longer pause; then give up on this reference.
                 await asyncio.sleep(max(self._min_interval_seconds, 1.0) * 2)
-                response = await self._send(url, params)
+                response = await self._send(url, params, headers)
 
         if response.is_error and response.status_code not in allowed_statuses:
             raise SourceError(f"{self._source_name} answered with HTTP {response.status_code}.")
@@ -57,16 +62,19 @@ class RateLimitedHttpClient:
             status_code=response.status_code,
             response_body=response.text,
         )
-        if len(self._cache) >= _CACHE_LIMIT:
-            self._cache.pop(next(iter(self._cache)))
-        self._cache[key] = query
+        if cache:
+            if len(self._cache) >= _CACHE_LIMIT:
+                self._cache.pop(next(iter(self._cache)))
+            self._cache[key] = query
         return query
 
-    async def _send(self, url: str, params: dict[str, str]) -> httpx.Response:
+    async def _send(
+        self, url: str, params: dict[str, str], headers: dict[str, str] | None
+    ) -> httpx.Response:
         await self._wait_for_turn()
         try:
             async with httpx.AsyncClient(
-                timeout=self._timeout_seconds, headers=self._headers
+                timeout=self._timeout_seconds, headers={**self._headers, **(headers or {})}
             ) as client:
                 return await client.get(url, params=params)
         except httpx.HTTPError as exc:
