@@ -6,7 +6,7 @@ from backend.clients.sources.base import ReferenceSource
 from backend.core.exceptions import SourceError
 from backend.schemas.reference import ParsedReference
 from backend.schemas.verification import SourceCheck, SourceRecord, SourceStatus, VerificationResult
-from backend.services.reference_matcher import find_match
+from backend.services.reference_matcher import author_mismatch, find_match
 
 
 class ReferenceVerificationService:
@@ -57,8 +57,13 @@ class ReferenceVerificationService:
             return SourceCheck(
                 source=source.name, status=SourceStatus.NOT_FOUND, queries=result.queries
             )
+        warning = author_mismatch(reference, match)
         return SourceCheck(
-            source=source.name, status=SourceStatus.FOUND, record=match, queries=result.queries
+            source=source.name,
+            status=SourceStatus.FOUND,
+            record=match,
+            warnings=[warning] if warning else [],
+            queries=result.queries,
         )
 
 

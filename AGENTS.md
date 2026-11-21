@@ -19,7 +19,7 @@ User uploads PDF
   -> backend: extract text from PDF
   -> backend: extract references + the sentences that cite them (LLM)
   -> for each reference:
-       - look it up: Crossref, OpenAlex, Semantic Scholar (web search as fallback)
+       - look it up: Crossref, OpenAlex, arXiv, ORCID, Semantic Scholar (web search as fallback)
        - LLM compares the found record (title, abstract) with the citing sentence
        - result: exists / not found / ambiguous, and relevant / not relevant / unknown
   -> backend returns a report
@@ -42,7 +42,7 @@ the results to the LLM as context. The LLM only reasons over data we hand it. Ne
 | HTTP client | httpx (async in backend) |
 | PDF parsing | pypdf |
 | Local LLM | LM Studio (OpenAI-compatible server, default `http://localhost:1234/v1`) |
-| Reference sources | Crossref, OpenAlex, Semantic Scholar, general web search (fallback) |
+| Reference sources | Crossref, OpenAlex, arXiv, ORCID, Semantic Scholar, general web search (fallback) |
 | Web search | SearXNG in Docker (`docker-compose.yml`), the LLM's search tool |
 | Tests | pytest, pytest-asyncio, respx (mocks httpx) |
 | Quality | ruff (lint + format), mypy |
@@ -107,7 +107,8 @@ reference-check/
 │   ├── clients/
 │   │   ├── llm/                 # base.py (interface), lmstudio.py
 │   │   ├── sources/             # base.py (interface), http.py (shared rate-limited GET),
-│   │   │                        # crossref.py, openalex.py, arxiv.py; planned:
+│   │   │                        # identifiers.py (ORCID iD helpers),
+│   │   │                        # crossref.py, openalex.py, arxiv.py, orcid.py; planned:
 │   │   │                        # semantic_scholar.py
 │   │   └── web_search/          # base.py (interface), searxng.py: the LLM's search tool
 │   └── prompts/                 # *.txt / *.md prompt templates
@@ -128,7 +129,7 @@ Implemented so far: uploading a PDF and listing its references
 lists are parsed into fields (authors, year, journal, volume, page, arXiv id, ...) with per-entry and
 list-level issues (`mnras_parser.py`); other layouts fall back to splitting only (raw text, type
 `unparsed`).
-Existence check of a single reference in Crossref, OpenAlex and arXiv: `POST /references/verify`. After the
+Existence check of a single reference in Crossref, OpenAlex, arXiv and ORCID: `POST /references/verify`. After the
 upload the page lists the references and `frontend/static/js/verify.js` checks them one by one
 through the Flask proxy `POST /verify`, because the sources are rate limited (arXiv: one request
 per 3 seconds, Crossref public pool: one per second).
@@ -136,7 +137,21 @@ Sources are queried **in order**, and a record that passed the matcher enriches 
 the later sources: Crossref (first) recovers the title of MNRAS-style references, which have none;
 OpenAlex (second) looks the work up by DOI (an arXiv id is turned into its DataCite DOI
 `10.48550/arXiv.<id>`) or searches by title, never by the raw citation; arXiv (last, the slowest)
-can only search by title or arXiv id.
+can only search by title or arXiv id; ORCID (last) needs the DOI Crossref recovered, or a title.
+ORCID is a registry of researchers: a work "exists" there when somebody holds it in their profile.
+`OrcidSource` searches `doi-self:"<doi>"` (or `work-titles:"<title>"` without a DOI; that search is
+unranked, so for a very common title the first `ORCID_MAX_RESULTS` profiles may not hold the work),
+then reads `/{orcid}/works` and `/{orcid}/work/{put-code}` of the profiles found (title, contributors,
+journal, date). The public API answers **anonymously** (12 requests/s, 25k reads/day per IP);
+`ORCID_CLIENT_ID` + `ORCID_CLIENT_SECRET` (both, free public API credentials) make the backend fetch
+a `/read-public` token once (it lives about 20 years) and raise the quota to 100k/day. The token
+request is not recorded in the exchanges returned to the frontend; the `/works` listing is not
+cached and its stored body is truncated, because it is large.
+Records carry `author_orcids` (ORCID iDs from Crossref `author[].ORCID`, OpenAlex
+`authorships[].author.orcid`, and the profiles found in ORCID), shown as links by `verify.js`.
+After a match the service also sets `SourceCheck.warnings` when the reference's first author is not
+among the record's authors (`author_mismatch` in `reference_matcher.py`, all sources): a real DOI
+with other authors is a sign of an invented citation. It is a warning only; the status stays FOUND.
 OpenAlex works without a key, but the anonymous daily budget is small (about $0.10, shared per IP;
 a title search costs $0.001, a DOI lookup is free) and the search is then rejected with HTTP 429.
 A free key in `OPENALEX_API_KEY` raises it tenfold; it is sent as `api_key` and masked in the
@@ -236,7 +251,8 @@ pytest
 
 ### External APIs
 - Set explicit timeouts on every request; handle rate limits (HTTP 429) with backoff.
-- Send `CONTACT_EMAIL` to Crossref/OpenAlex (polite pool).
+- Send `CONTACT_EMAIL` to Crossref/OpenAlex (polite pool). ORCID has no polite pool; its optional
+  credentials never appear in a returned exchange.
 - Cache or deduplicate identical lookups within one check.
 - Source clients return our own schemas, not raw API payloads.
 
