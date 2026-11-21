@@ -94,16 +94,15 @@ async def test_finds_a_work_by_doi_in_the_profiles_that_hold_it() -> None:
     assert record.source == "ORCID"
     assert record.title == "Deep learning"
     assert record.doi == DOI
-    assert record.authors == ["Y. Lecun", "Y. Bengio"]  # "Family, Given" turned around
+    assert record.authors == ["Y. Lecun", "Y. Bengio"]
     assert record.container == "Nature"
     assert record.published == "2015-05"
     assert record.url == f"https://orcid.org/{ALICE}"
-    # Everybody who holds the work, plus the authors ORCID itself knows.
     assert record.author_orcids == [ALICE, BOB, "0000-0002-9322-3515"]
     params = search.calls.last.request.url.params
     assert params["q"] == f'doi-self:"{DOI}"'
     assert params["rows"] == "3"
-    assert len(result.queries) == 3  # search, works, work
+    assert len(result.queries) == 3
 
 
 @respx.mock
@@ -132,7 +131,7 @@ async def test_skips_a_profile_that_does_not_list_the_doi_after_all() -> None:
     respx.get(f"{BASE}/{ALICE}/works").respond(json=works_response(summary(1, "X", "10.1/x")))
     mock_work(BOB)
 
-    result = await make_source().search(reference(doi=DOI.upper()))  # DOIs ignore case
+    result = await make_source().search(reference(doi=DOI.upper()))
 
     [record] = result.records
     assert record.url == f"https://orcid.org/{BOB}"
@@ -187,7 +186,7 @@ async def test_stays_anonymous_without_credentials() -> None:
     token = respx.post(TOKEN_URL).respond(json={"access_token": "t"})
 
     await make_source().search(reference(doi=DOI))
-    await make_source(client_id="id-only").search(reference(doi=DOI))  # needs both
+    await make_source(client_id="id-only").search(reference(doi=DOI))
 
     assert not token.called
     assert "authorization" not in search.calls.last.request.headers
@@ -254,7 +253,7 @@ async def test_shortens_the_stored_works_listing() -> None:
     works_query = result.queries[1]
     assert len(works_query.response_body) < 2200
     assert "truncated" in works_query.response_body
-    assert result.records  # the full body was still parsed
+    assert result.records
 
 
 @respx.mock

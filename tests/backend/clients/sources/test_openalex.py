@@ -49,7 +49,7 @@ async def test_returns_the_works_openalex_finds() -> None:
 
     result = await make_source().search(reference(title="Asteroseismic analysis"))
 
-    [record] = result.records  # the work without a title is skipped
+    [record] = result.records
     assert record.title == "Asteroseismic analysis of two α-enhanced stars & more"
     assert record.authors == ["Zhishuai Ge", "S. L. Bi"]
     assert record.container == "Monthly Notices of the RAS"

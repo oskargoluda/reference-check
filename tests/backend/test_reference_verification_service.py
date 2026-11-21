@@ -144,7 +144,7 @@ async def test_warns_when_a_found_record_has_other_authors_than_the_reference() 
     result = await make_service(FakeSource("Fake", [record])).verify(reference)
 
     [check] = result.checks
-    assert check.status is SourceStatus.FOUND  # a warning, not a verdict
+    assert check.status is SourceStatus.FOUND
     assert len(check.warnings) == 1
     assert "Smith" in check.warnings[0]
 
@@ -182,7 +182,6 @@ async def test_a_source_that_was_left_out_does_not_count_as_found() -> None:
     full = await service.verify(REFERENCE)
     partial = await service.verify(REFERENCE, only={"A"})
 
-    # Two sources found it (LLM limit is 1); one source alone is not enough to settle it.
     assert (full.needs_llm_check, partial.needs_llm_check) == (False, True)
 
 

@@ -1,21 +1,37 @@
-"""Builds a minimal single-page PDF containing the given lines of ASCII text."""
+"""Builds minimal PDFs containing the given lines of ASCII text."""
+
+PlacedLine = tuple[str, float, float]
 
 
 def build_pdf(lines: list[str]) -> bytes:
-    def escape(text: str) -> str:
-        return text.replace("\\", "\\\\").replace("(", "\\(").replace(")", "\\)")
+    """A single page with the lines one under another in a 10 pt font."""
+    return build_pdf_pages([[(line, 10, 800 - 12 * i) for i, line in enumerate(lines)]])
 
-    text_ops = " ".join(f"({escape(line)}) Tj T*" for line in lines)
-    content = f"BT /F1 10 Tf 12 TL 40 800 Td {text_ops} ET"
-    objects = [
-        "<< /Type /Catalog /Pages 2 0 R >>",
-        "<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
-        "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Contents 4 0 R "
-        "/Resources << /Font << /F1 5 0 R >> >> >>",
-        f"<< /Length {len(content)} >>\nstream\n{content}\nendstream",
-        "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>",
-    ]
 
+def build_pdf_pages(pages: list[list[PlacedLine]]) -> bytes:
+    """One page per list, each line set at its own size and height."""
+    font_number = 3 + 2 * len(pages)
+    objects = ["<< /Type /Catalog /Pages 2 0 R >>"]
+    kids = " ".join(f"{3 + 2 * i} 0 R" for i in range(len(pages)))
+    objects.append(f"<< /Type /Pages /Kids [{kids}] /Count {len(pages)} >>")
+    for index, lines in enumerate(pages):
+        content = " ".join(
+            f"BT /F1 {size} Tf 1 0 0 1 40 {y} Tm ({_escape(text)}) Tj ET" for text, size, y in lines
+        )
+        objects.append(
+            f"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Contents {4 + 2 * index} 0 R "
+            f"/Resources << /Font << /F1 {font_number} 0 R >> >> >>"
+        )
+        objects.append(f"<< /Length {len(content)} >>\nstream\n{content}\nendstream")
+    objects.append("<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>")
+    return _assemble(objects)
+
+
+def _escape(text: str) -> str:
+    return text.replace("\\", "\\\\").replace("(", "\\(").replace(")", "\\)")
+
+
+def _assemble(objects: list[str]) -> bytes:
     pdf = b"%PDF-1.4\n"
     offsets: list[int] = []
     for number, body in enumerate(objects, start=1):

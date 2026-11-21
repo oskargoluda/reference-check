@@ -97,8 +97,10 @@ reference-check/
 │   ├── api/
 │   │   ├── deps.py              # dependency injection / composition root
 │   │   └── routes/              # one file per resource (references.py, verification.py)
-│   ├── schemas/                 # reference.py, verification.py (later check.py)
+│   ├── schemas/                 # document.py, reference.py, verification.py (later check.py)
 │   ├── services/                # document_parser, reference_extractor, mnras_parser,
+│   │                            # style_parsers, author_parsing, source_parsing,
+│   │                            # citation_fields, footnote_extractor,
 │   │                            # reference_extraction_service (PDF -> references);
 │   │                            # reference_matcher, reference_verification_service
 │   │                            # (reference -> found / not found per source);
@@ -125,10 +127,27 @@ reference-check/
 ```
 
 Implemented so far: uploading a PDF and listing its references
-(`POST /references/extract` on the backend, upload page on the frontend). MNRAS-style reference
-lists are parsed into fields (authors, year, journal, volume, page, arXiv id, ...) with per-entry and
-list-level issues (`mnras_parser.py`); other layouts fall back to splitting only (raw text, type
-`unparsed`).
+(`POST /references/extract` on the backend, upload page on the frontend). Extraction is heuristic
+only (no LLM):
+- `document_parser.py` returns the text and, per page, its lines with font size and height
+  (from pypdf's `visitor_text`; the pieces it reports concatenate exactly to the page text).
+- `reference_extractor.py` finds the last "References"/"Bibliography"/... heading ("Notes",
+  "Endnotes", "Przypisy", ... only when there is none) and splits the section: numbered `[1]`,
+  `1.`, author-year (surname first, initials first, Vancouver) or blank-line paragraphs.
+  MNRAS-style lists are parsed by `mnras_parser.py` (with per-entry and list-level issues); every
+  other entry by `style_parsers.py`, which recognises APA, Harvard, AAS/A&A/ApJ, Chicago (both
+  systems), MLA, IEEE, ACM/CVPR, Vancouver/AMA/PLOS and APS/AIP/Nature. It reads identifiers first
+  (`citation_fields.py`: DOI, arXiv id, URL, year, repairs of extraction damage such as detached
+  accents), then the author list (`author_parsing.py`, accepted only when every part is a name) and
+  the year, then splits title from source (`source_parsing.py`: journal, volume, issue, pages,
+  proceedings venue). Unrecognised parts stay empty; type `unparsed` keeps whatever was found.
+  `web` is a work with a URL and no journal.
+- Without a references section, `footnote_extractor.py` reads the footnotes: per page the block
+  of lines at the bottom set smaller than the body text above it (figure captions and headings in
+  between are skipped, page numbers ignored), split by consecutive footnote numbers. "Ibid.",
+  short notes, comments and repeats are left out and counted in the list-level issues.
+- `reference_matcher.py` also matches an entry that could not be parsed when its raw text holds
+  the record's first author, volume and first page.
 Existence check of a single reference in Crossref, OpenAlex, arXiv and ORCID: `POST /references/verify`. After the
 upload the page lists the references and `frontend/static/js/verify.js` checks them one by one
 through the Flask proxy `POST /verify`, because the sources are rate limited (arXiv: one request
@@ -229,7 +248,8 @@ pytest
 - Prefer small functions and single-responsibility modules. If a file grows past ~300 lines, split it.
 - Use `pathlib.Path` for paths, `logging` (not `print`) for diagnostics, f-strings for formatting.
 - Imports at the top of the file, sorted by ruff. No wildcard imports.
-- Comments explain **why**, not what. No commented-out code.
+- No comments: names of variables, constants and small functions carry the intent instead.
+  Docstrings stay. Tool directives (`# type: ignore[...]`, `# noqa`) are not comments.
 - No dead code or speculative features. Implement what the task needs.
 
 ### Backend
@@ -271,6 +291,8 @@ pytest
   `backend_client.py`.
 - Templates extend `base.html`. Keep Jinja logic minimal. Escape output (Jinja autoescape stays on).
 - Static assets go in `frontend/static/`, no inline CSS/JS in templates.
+- `base.html` loads `js/history.js`, which turns the page shown after the upload POST into a GET
+  history entry: a refresh shows the empty upload form instead of asking to resubmit the file.
 
 ### Security and privacy
 - Uploaded papers may be unpublished research: process in memory or a temp file, delete after the
