@@ -119,6 +119,11 @@ button:hover {
   color: #555;
 }
 
+.check-warning {
+  display: block;
+  color: #8a5300;
+}
+
 .debug {
   margin-top: 0.25rem;
   font-size: 0.8125rem;

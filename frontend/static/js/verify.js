@@ -1,4 +1,4 @@
-// Source check (Crossref, OpenAlex, arXiv) of one reference and how its result is shown.
+// Source check (Crossref, OpenAlex, arXiv, ORCID) of one reference and how its result is shown.
 // checks.js decides when it runs: one reference at a time, because the sources are rate limited.
 (function () {
   "use strict";
@@ -40,6 +40,28 @@
     return details;
   }
 
+  // Links to ORCID profiles. The link is built from the iD, never taken from the source, and an
+  // iD that does not look like one is skipped.
+  function renderOrcidIds(ids) {
+    var node = element("span", "check-details");
+    var valid = ids.filter(function (id) { return /^\d{4}-\d{4}-\d{4}-\d{3}[\dX]$/.test(id); });
+    if (!valid.length) {
+      return document.createDocumentFragment();
+    }
+    node.appendChild(document.createTextNode("ORCID: "));
+    valid.forEach(function (id, index) {
+      if (index) {
+        node.appendChild(document.createTextNode(", "));
+      }
+      var link = element("a", "", id);
+      link.href = "https://orcid.org/" + id;
+      link.target = "_blank";
+      link.rel = "noopener noreferrer";
+      node.appendChild(link);
+    });
+    return node;
+  }
+
   function renderCheck(check) {
     var describe = STATUS_TEXT[check.status] || function (source) { return source + ": " + check.status; };
     var box = element("div", "check check-" + check.status);
@@ -48,6 +70,11 @@
     if (check.status === "error" && check.message) {
       box.appendChild(element("span", "check-details", check.message));
     }
+
+    // The work was found, but e.g. its authors differ from the cited ones.
+    (check.warnings || []).forEach(function (warning) {
+      box.appendChild(element("span", "check-warning", "⚠ " + warning));
+    });
 
     // Temporary debugging aid: what was asked of the source and what it answered.
     (check.queries || []).forEach(function (query) {
@@ -91,6 +118,7 @@
         details.appendChild(document.createTextNode(parts.join(" · ")));
       }
       box.appendChild(details);
+      box.appendChild(renderOrcidIds(record.author_orcids || []));
     }
     return box;
   }

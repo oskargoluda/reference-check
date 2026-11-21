@@ -77,6 +77,7 @@ class SourceRecord(BaseModel):
     container: str | None = None
     volume: str | None = None
     page: str | None = None
+    author_orcids: list[str] = []
 
 
 class SourceQuery(BaseModel):
@@ -90,6 +91,7 @@ class SourceCheck(BaseModel):
     status: str
     record: SourceRecord | None = None
     message: str | None = None
+    warnings: list[str] = []
     queries: list[SourceQuery] = []
 
 
