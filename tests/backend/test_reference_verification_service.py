@@ -157,3 +157,34 @@ async def test_does_not_warn_when_the_authors_agree() -> None:
 
     assert result.checks[0].warnings == []
 
+
+async def test_only_checks_the_named_sources() -> None:
+    first = RecordingSource("First", [RECORD])
+    second = RecordingSource("Second", [RECORD])
+
+    result = await make_service(first, second).verify(REFERENCE, only={"Second"})
+
+    assert [check.source for check in result.checks] == ["Second"]
+    assert (first.seen, len(second.seen)) == ([], 1)
+
+
+async def test_checks_every_source_when_none_are_named() -> None:
+    result = await make_service(FakeSource("A", [RECORD]), FakeSource("B", [RECORD])).verify(
+        REFERENCE
+    )
+
+    assert [check.source for check in result.checks] == ["A", "B"]
+
+
+async def test_a_source_that_was_left_out_does_not_count_as_found() -> None:
+    service = make_service(FakeSource("A", [RECORD]), FakeSource("B", [RECORD]))
+
+    full = await service.verify(REFERENCE)
+    partial = await service.verify(REFERENCE, only={"A"})
+
+    # Two sources found it (LLM limit is 1); one source alone is not enough to settle it.
+    assert (full.needs_llm_check, partial.needs_llm_check) == (False, True)
+
+
+def test_lists_the_names_of_its_sources_in_order() -> None:
+    assert make_service(FakeSource("A"), FakeSource("B")).source_names == ["A", "B"]

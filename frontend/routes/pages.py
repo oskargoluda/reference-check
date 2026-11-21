@@ -13,6 +13,15 @@ from frontend.services.backend_client import (
 
 bp = Blueprint("pages", __name__)
 
+# The sources the backend checks, in its order. Crossref cannot be switched off: it recovers the
+# title and DOI the other sources search by. A name the backend does not know is rejected there.
+SOURCES = (
+    {"name": "Crossref", "required": True},
+    {"name": "OpenAlex", "required": False},
+    {"name": "arXiv", "required": False},
+    {"name": "ORCID", "required": False},
+)
+
 
 @bp.get("/")
 def index() -> str:
@@ -38,6 +47,7 @@ def upload() -> tuple[str, int] | str:
         references=result.references,
         list_issues=result.issues,
         filename=file.filename,
+        sources=SOURCES,
     )
 
 
@@ -51,7 +61,7 @@ def verify() -> tuple[Response, int] | Response:
 
     client = BackendClient(current_app.config["BACKEND_URL"])
     try:
-        result = client.verify_reference(reference)
+        result = client.verify_reference(reference, request.args.getlist("source"))
     except BackendUnavailableError as exc:
         return jsonify(error=str(exc)), 502
     except BackendError as exc:

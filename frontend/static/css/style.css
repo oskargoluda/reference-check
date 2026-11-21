@@ -139,6 +139,31 @@ button:hover {
   word-break: break-word;
 }
 
+.check-options {
+  display: flex;
+  gap: 0.25rem 1.25rem;
+  align-items: center;
+  flex-wrap: wrap;
+  margin: 0 0 0.75rem;
+  padding: 0.5rem 0.75rem;
+  border: 1px solid #ccc;
+  border-radius: 4px;
+}
+
+.check-options legend {
+  padding: 0 0.25rem;
+  font-size: 0.875rem;
+  color: #555;
+}
+
+.check-options label {
+  cursor: pointer;
+}
+
+.check-options input:disabled {
+  cursor: not-allowed;
+}
+
 .check-actions {
   display: flex;
   gap: 0.75rem;

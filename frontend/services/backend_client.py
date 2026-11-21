@@ -153,11 +153,14 @@ class BackendClient:
         except ValidationError as exc:
             raise BackendError("The backend returned an unexpected response.") from exc
 
-    def verify_reference(self, reference: Reference) -> VerificationResult:
-        """Look one reference up in the external sources."""
+    def verify_reference(
+        self, reference: Reference, sources: list[str] | None = None
+    ) -> VerificationResult:
+        """Look one reference up in the external sources (None: in all of them)."""
         try:
             response = httpx.post(
                 f"{self._base_url}/references/verify",
+                params=[("source", name) for name in sources or []],
                 json=reference.payload,
                 timeout=self._timeout_seconds,
             )

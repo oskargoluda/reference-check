@@ -27,6 +27,21 @@
       </section>
     {% endif %}
 
+    <fieldset class="check-options" id="check-options">
+      <legend>Check with</legend>
+      {% for source in sources %}
+        <label{% if source.required %} title="Always used: it recovers the title and DOI the other sources search by"{% endif %}>
+          <input type="checkbox" name="source" value="{{ source.name }}" checked
+                 {%- if source.required %} disabled{% endif %}>
+          {{ source.name }}
+        </label>
+      {% endfor %}
+      <label title="Let the local LLM search the web for references the sources could not settle">
+        <input type="checkbox" id="use-llm" checked>
+        LLM web search
+      </label>
+    </fieldset>
+
     <div class="check-actions">
       <button type="button" id="check-references">Check references</button>
       <button type="button" id="check-references-llm">Check references LLM</button>

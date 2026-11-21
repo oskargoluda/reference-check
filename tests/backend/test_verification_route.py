@@ -89,3 +89,58 @@ def test_returns_422_for_an_invalid_body() -> None:
     response = make_client(FakeSource([])).post("/references/verify", json={"title": "no raw text"})
 
     assert response.status_code == 422
+
+
+class Crossref(FakeSource):
+    name = "Crossref"
+
+
+class Other(FakeSource):
+    name = "Other"
+
+
+class Third(FakeSource):
+    name = "Third"
+
+
+def make_multi_client() -> TestClient:
+    app = create_app()
+    app.dependency_overrides[get_reference_verification_service] = lambda: (
+        ReferenceVerificationService(
+            [Crossref([RECORD]), Other([RECORD]), Third([RECORD])],
+            title_match_threshold=0.9,
+            llm_check_max_found_sources=1,
+        )
+    )
+    return TestClient(app)
+
+
+def checked_sources(response: object) -> list[str]:
+    return [check["source"] for check in response.json()["checks"]]  # type: ignore[attr-defined]
+
+
+def test_checks_every_source_when_none_are_chosen() -> None:
+    response = make_multi_client().post("/references/verify", json=BODY)
+
+    assert checked_sources(response) == ["Crossref", "Other", "Third"]
+
+
+def test_checks_only_the_chosen_sources_and_always_crossref() -> None:
+    response = make_multi_client().post("/references/verify?source=Third", json=BODY)
+
+    assert checked_sources(response) == ["Crossref", "Third"]
+
+
+def test_accepts_several_chosen_sources() -> None:
+    response = make_multi_client().post(
+        "/references/verify?source=Other&source=Third&source=Crossref", json=BODY
+    )
+
+    assert checked_sources(response) == ["Crossref", "Other", "Third"]
+
+
+def test_returns_422_for_an_unknown_source() -> None:
+    response = make_multi_client().post("/references/verify?source=Nope", json=BODY)
+
+    assert response.status_code == 422
+    assert "Nope" in response.json()["detail"]

@@ -156,6 +156,15 @@ OpenAlex works without a key, but the anonymous daily budget is small (about $0.
 a title search costs $0.001, a DOI lookup is free) and the search is then rejected with HTTP 429.
 A free key in `OPENALEX_API_KEY` raises it tenfold; it is sent as `api_key` and masked in the
 exchange returned to the frontend.
+A checklist above the buttons ("Check with") picks the sources and whether the LLM may be used; all
+are ticked by default. Crossref is ticked and disabled: it recovers the title and DOI the other
+sources search by, so the backend always adds it. The browser sends the choice as repeated
+`?source=<name>` on the Flask `POST /verify`, which forwards it to `POST /references/verify`
+(omitted: all sources; an unknown name: 422). A source left out has no entry in the result and
+does not count towards `needs_llm_check`. The source names the page offers are `SOURCES` in
+`frontend/routes/pages.py`: keep it in step with `_get_sources()`. Unticking "LLM web search"
+stops "Check references" from falling back to the LLM and disables "Check references LLM".
+The choice is locked while a run is going.
 Both checks start from buttons above the list (`frontend/static/js/checks.js`; `verify.js` and
 `llm_check.js` only run and render one reference). One run at a time, one reference at a time;
 "Stop" aborts the request in flight in the browser and starts no further reference (the backend

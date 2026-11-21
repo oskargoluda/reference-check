@@ -9,6 +9,15 @@
   }
   var verifyUrl = list.dataset.verifyUrl;
 
+  // The sources ticked in the checklist above the list; Crossref is always among them.
+  function selectedSourcesUrl() {
+    var params = new URLSearchParams();
+    document.querySelectorAll("input[name=source]:checked").forEach(function (box) {
+      params.append("source", box.value);
+    });
+    return verifyUrl + "?" + params.toString();
+  }
+
   var STATUS_TEXT = {
     found: function (source) { return "Found in " + source; },
     not_found: function (source) { return "Not found in " + source; },
@@ -133,7 +142,7 @@
     container.replaceChildren(element("div", "check", "Checking sources…"));
 
     try {
-      var response = await fetch(verifyUrl, {
+      var response = await fetch(selectedSourcesUrl(), {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: item.dataset.reference,
