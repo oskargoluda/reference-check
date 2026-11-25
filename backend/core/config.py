@@ -45,6 +45,8 @@ class Settings(BaseSettings):
     llm_timeout_seconds: float = 300.0
     llm_temperature: float = 0.1
     llm_max_steps: int = 6
+    llm_max_retries: int = 2
+    llm_retry_delay_seconds: float = 2.0
 
     searxng_base_url: str = "http://localhost:8888"
     searxng_timeout_seconds: float = 20.0

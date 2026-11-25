@@ -104,6 +104,8 @@ def get_llm_reference_check_service() -> LlmReferenceCheckService:
             model=settings.llm_model,
             timeout_seconds=settings.llm_timeout_seconds,
             temperature=settings.llm_temperature,
+            max_retries=settings.llm_max_retries,
+            retry_delay_seconds=settings.llm_retry_delay_seconds,
         ),
         search=_get_web_search(),
         system_prompt=_get_prompt("llm_reference_search.md"),

@@ -28,3 +28,15 @@ configs:
         formats:
           - html
           - json
+      engines:
+        # These answer automated queries with a CAPTCHA, rate limits or access denied.
+        - name: duckduckgo
+          disabled: true
+        - name: google cse
+          disabled: true
+        - name: wikidata
+          disabled: true
+        - name: bing
+          disabled: false
+        - name: yahoo
+          disabled: false
