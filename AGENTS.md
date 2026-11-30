@@ -291,6 +291,9 @@ pytest
   `backend_client.py`.
 - Templates extend `base.html`. Keep Jinja logic minimal. Escape output (Jinja autoescape stays on).
 - Static assets go in `frontend/static/`, no inline CSS/JS in templates.
+- The upload form is a drop zone (`js/dropzone.js`): drag and drop or click, PDF only in the
+  browser (the backend still validates). The author list of a found record is cut at an author
+  boundary after 1000 characters (`AUTHORS_PREVIEW_LIMIT` in `js/verify.js`); "…" expands it.
 - `base.html` loads `js/history.js`, which turns the page shown after the upload POST into a GET
   history entry: a refresh shows the empty upload form instead of asking to resubmit the file.
 

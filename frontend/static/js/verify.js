@@ -6,6 +6,7 @@
     return;
   }
   var verifyUrl = list.dataset.verifyUrl;
+  var AUTHORS_PREVIEW_LIMIT = 1000;
 
   function selectedSourcesUrl() {
     var params = new URLSearchParams();
@@ -43,6 +44,39 @@
     }
     details.appendChild(element("pre", "", "GET " + readableUrl + "\n\n" + query.response_body));
     return details;
+  }
+
+  function cutAtAuthorBoundary(text) {
+    var cut = text.lastIndexOf(", ", AUTHORS_PREVIEW_LIMIT);
+    return text.slice(0, cut > 0 ? cut : AUTHORS_PREVIEW_LIMIT);
+  }
+
+  function renderAuthors(authors) {
+    var node = element("span", "authors");
+    var full = authors.join(", ");
+    if (full.length <= AUTHORS_PREVIEW_LIMIT) {
+      node.textContent = full;
+      return node;
+    }
+
+    var text = document.createTextNode("");
+    var toggle = element("button", "expand-toggle");
+    toggle.type = "button";
+    node.appendChild(text);
+    node.appendChild(toggle);
+
+    function show(expanded) {
+      text.textContent = expanded ? full + " " : cutAtAuthorBoundary(full) + " ";
+      toggle.textContent = expanded ? "show less" : "…";
+      toggle.setAttribute("aria-expanded", String(expanded));
+      toggle.title = expanded ? "Show fewer authors" : "Show all " + authors.length + " authors";
+    }
+
+    toggle.addEventListener("click", function () {
+      show(toggle.getAttribute("aria-expanded") !== "true");
+    });
+    show(false);
+    return node;
   }
 
   function renderOrcidIds(ids) {
@@ -95,9 +129,6 @@
         details.appendChild(document.createTextNode(record.title));
       }
       var parts = [];
-      if (record.authors.length) {
-        parts.push(record.authors.join(", "));
-      }
       if (record.published) {
         parts.push(record.published.slice(0, 10));
       }
@@ -113,8 +144,17 @@
       if (record.doi) {
         parts.push("DOI " + record.doi);
       }
-      if (parts.length) {
+      var hasAuthors = record.authors.length > 0;
+      if (hasAuthors || parts.length) {
         details.appendChild(document.createElement("br"));
+      }
+      if (hasAuthors) {
+        details.appendChild(renderAuthors(record.authors));
+      }
+      if (hasAuthors && parts.length) {
+        details.appendChild(document.createTextNode(" · "));
+      }
+      if (parts.length) {
         details.appendChild(document.createTextNode(parts.join(" · ")));
       }
       box.appendChild(details);

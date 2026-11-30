@@ -4,10 +4,16 @@
   <h1>Reference Check</h1>
   <p>Upload a scientific paper (PDF) to list its references.</p>
 
-  <form method="post" enctype="multipart/form-data">
-    <input type="file" name="file" accept="application/pdf,.pdf" required>
+  <form method="post" enctype="multipart/form-data" id="upload-form">
+    <label class="dropzone" id="dropzone">
+      <input type="file" name="file" accept="application/pdf,.pdf" required>
+      <span class="dropzone-prompt">Drag a PDF here or click to choose</span>
+      <span class="dropzone-file" aria-live="polite"></span>
+      <span class="dropzone-error" role="alert"></span>
+    </label>
     <button type="submit">Upload PDF</button>
   </form>
+  <script src="{{ url_for('static', filename='js/dropzone.js') }}" defer></script>
 
   {% if error %}
     <p class="error" role="alert">{{ error }}</p>

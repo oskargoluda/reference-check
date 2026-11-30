@@ -40,6 +40,15 @@ def test_pages_load_the_script_that_prevents_form_resubmission_on_refresh(
     assert client.get("/static/js/history.js").status_code == 200
 
 
+def test_upload_form_has_a_drop_zone_around_the_file_input(client: FlaskClient) -> None:
+    html = client.get("/").data
+
+    assert b'id="dropzone"' in html
+    assert b'name="file"' in html
+    assert b"js/dropzone.js" in html
+    assert client.get("/static/js/dropzone.js").status_code == 200
+
+
 def test_lists_the_references_returned_by_the_backend(
     client: FlaskClient, monkeypatch: pytest.MonkeyPatch
 ) -> None:
