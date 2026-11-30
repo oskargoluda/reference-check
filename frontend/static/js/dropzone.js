@@ -2,8 +2,9 @@
   "use strict";
 
   var zone = document.getElementById("dropzone");
-  var input = zone ? zone.querySelector("input[type=file]") : null;
-  if (!zone || !input) {
+  var input = zone?.querySelector("input[type=file]");
+  var form = zone?.closest("form");
+  if (!zone || !input || !form) {
     return;
   }
   var fileLabel = zone.querySelector(".dropzone-file");
@@ -25,9 +26,20 @@
     fileLabel.textContent = "";
   }
 
-  function showFile(file) {
+  function upload(file) {
     errorLabel.textContent = "";
-    fileLabel.textContent = file.name + " (" + formatSize(file.size) + ")";
+    zone.classList.add("dropzone-uploading");
+    var spinner = document.createElement("span");
+    spinner.className = "spinner";
+    spinner.setAttribute("aria-hidden", "true");
+    fileLabel.replaceChildren(spinner, document.createTextNode(
+      "Uploading " + file.name + " (" + formatSize(file.size) + ")…"
+    ));
+    form.requestSubmit();
+  }
+
+  function isUploading() {
+    return zone.classList.contains("dropzone-uploading");
   }
 
   function refresh() {
@@ -35,7 +47,7 @@
     if (!file) {
       showError("");
     } else if (isPdf(file)) {
-      showFile(file);
+      upload(file);
     } else {
       input.value = "";
       showError("Only PDF files are accepted.");
@@ -67,7 +79,7 @@
     event.preventDefault();
     setActive(false);
     var file = event.dataTransfer.files[0];
-    if (!file) {
+    if (!file || isUploading()) {
       return;
     }
     if (!isPdf(file)) {
@@ -76,10 +88,16 @@
       return;
     }
     input.files = event.dataTransfer.files;
-    showFile(file);
+    upload(file);
   });
 
   input.addEventListener("change", refresh);
+
+  window.addEventListener("pageshow", function () {
+    zone.classList.remove("dropzone-uploading");
+    fileLabel.textContent = "";
+    input.value = "";
+  });
 
   ["dragover", "drop"].forEach(function (name) {
     window.addEventListener(name, function (event) {

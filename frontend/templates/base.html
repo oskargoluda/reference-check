@@ -1,13 +1,30 @@
 <!doctype html>
-<html lang="en">
+<html lang="en"{% if debug_mode %} class="debug"{% endif %}>
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>{% block title %}Reference Check{% endblock %}</title>
   <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
   <script src="{{ url_for('static', filename='js/history.js') }}" defer></script>
+  <script src="{{ url_for('static', filename='js/mode_switch.js') }}" defer></script>
 </head>
 <body>
+  <header class="topbar">
+    <a class="brand" href="{{ url_for('pages.debug_index' if debug_mode else 'pages.index') }}">Reference Check<span class="brand-mode">: Debug mode</span></a>
+    {% set mode_label = "Leave debug mode" if debug_mode else "Debug mode" %}
+    <a class="debug-toggle{% if debug_mode %} active{% endif %}" id="debug-toggle"
+       href="{{ url_for('pages.index' if debug_mode else 'pages.debug_index') }}"
+       data-index-url="{{ url_for('pages.index') }}" data-debug-url="{{ url_for('pages.debug_index') }}"
+       aria-label="{{ mode_label }}" data-tooltip="{{ mode_label }}">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"
+           stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M9 7.5V6a3 3 0 0 1 6 0v1.5"/>
+        <rect x="7" y="7.5" width="10" height="12" rx="5"/>
+        <path d="M12 11v8.5"/>
+        <path d="M7 12H3.5M20.5 12H17M7.5 16.5l-3 2M16.5 16.5l3 2M7.5 9l-3-2M16.5 9l3-2"/>
+      </svg>
+    </a>
+  </header>
   <main>
     {% block content %}{% endblock %}
   </main>

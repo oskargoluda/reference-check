@@ -1,0 +1,21 @@
+{% extends "base.html" %}
+
+{% block title %}Page not found · Reference Check{% endblock %}
+
+{% block content %}
+  <section class="not-found">
+    <div class="not-found-hero" aria-hidden="true">
+      <svg class="not-found-art" viewBox="0 0 216 260" fill="none" stroke="currentColor"
+           stroke-width="5" stroke-linecap="round" stroke-linejoin="round">
+        <rect x="4" y="4" width="162" height="220" rx="16"/>
+        <path d="M46 55H124M23 74H154M23 92H154M41 110H136"/>
+        <circle class="not-found-art-cover" cx="150" cy="194" r="62"/>
+        <path d="M130 174L170 214M170 174L130 214"/>
+      </svg>
+      <span class="not-found-code">404</span>
+    </div>
+    <h1>Page not found</h1>
+    <p class="lead">The page you are looking for does not exist or has been moved.</p>
+    <a class="not-found-home" href="{{ url_for('pages.index') }}">Back to the home page</a>
+  </section>
+{% endblock %}
