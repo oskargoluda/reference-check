@@ -291,11 +291,35 @@ pytest
   `backend_client.py`.
 - Templates extend `base.html`. Keep Jinja logic minimal. Escape output (Jinja autoescape stays on).
 - Static assets go in `frontend/static/`, no inline CSS/JS in templates.
-- The upload form is a drop zone (`js/dropzone.js`): drag and drop or click, PDF only in the
-  browser (the backend still validates). The author list of a found record is cut at an author
-  boundary after 1000 characters (`AUTHORS_PREVIEW_LIMIT` in `js/verify.js`); "…" expands it.
+- The upload form is a drop zone (`js/dropzone.js`) without a submit button: a PDF dropped or
+  chosen by click is uploaded at once (PDF only in the browser, the backend still validates).
+  The author list of a found record is cut at an author boundary after 1000 characters
+  (`AUTHORS_PREVIEW_LIMIT` in `js/verify.js`), its ORCID iDs after `ORCID_PREVIEW_COUNT` (5);
+  "…" expands either.
 - `base.html` loads `js/history.js`, which turns the page shown after the upload POST into a GET
   history entry: a refresh shows the empty upload form instead of asking to resubmit the file.
+- Look: black and white with pastel accents (sage found, rose not found, sand uncertain, lavender
+  activity), all colours as tokens on `:root` in `css/style.css`.
+- Two pages with the same content: `/` (`index.html`) and `/debug` (`debug.html`, which extends
+  `index.html` and sets `debug_mode`; `base.html` then puts the class `debug` on `<html>`, shows
+  "Reference Check: Debug mode" and turns the bug button into the way back to `/`). Each page posts
+  the upload to itself. On those two pages `js/mode_switch.js` makes the bug button switch modes
+  without a reload: it toggles the `debug` class and changes the address with
+  `history.pushState` (back/forward switch back), so the uploaded paper and its results stay;
+  nothing is stored in the browser. Elsewhere (the 404 page) the button is a plain link. The scripts render every result twice: the short rows (class
+  `normal-only`) for `/` show per source ✓ and the found title as a link, ✕, or – (the message is
+  the row's tooltip); the detailed boxes (class `debug-only`) for `/debug` show "Found in
+  Crossref", the title link, authors, date, journal, DOI, ORCID, author-mismatch warnings, each
+  HTTP exchange with its status code and the LLM log, plus the parsed type, fields and
+  per-reference issues. CSS shows one set or the other by the `debug` class. `verify.js` exposes
+  the row helpers as `window.referenceCheck.ui` for `llm_check.js`.
+- While `/verify` runs, every selected source of the current reference shows a spinner; they
+  resolve together, because the backend checks all sources in one request. The LLM check is its
+  own request and has its own spinner row.
+- The report above the list (`checks.js`) counts checked / found / not found / uncertain and shows
+  the elapsed time, then "Done in m:ss" or "Stopped after m:ss". A reference is found when any
+  source or the LLM found it, not found when none did and at least one answered `not_found`, and
+  uncertain otherwise. A run clears earlier results; a stopped reference is not counted.
 
 ### Security and privacy
 - Uploaded papers may be unpublished research: process in memory or a temp file, delete after the

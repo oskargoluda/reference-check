@@ -30,7 +30,8 @@ def test_index_shows_the_upload_form(client: FlaskClient) -> None:
     response = client.get("/")
 
     assert response.status_code == 200
-    assert b"Upload PDF" in response.data
+    assert b'id="upload-form"' in response.data
+    assert b'type="submit"' not in response.data
 
 
 def test_pages_load_the_script_that_prevents_form_resubmission_on_refresh(
@@ -107,6 +108,87 @@ def test_returns_502_when_the_backend_is_unreachable(
     monkeypatch.setattr(BackendClient, "extract_references", fail)
 
     assert post_pdf(client).status_code == 502
+
+
+def test_unknown_address_shows_the_custom_not_found_page(client: FlaskClient) -> None:
+    response = client.get("/no-such-page")
+    html = response.data.decode()
+
+    assert response.status_code == 404
+    assert "Page not found" in html
+    assert 'class="not-found-code">404<' in html
+    assert 'href="/">Back to the home page' in html
+
+
+def test_index_links_to_the_debug_page(client: FlaskClient) -> None:
+    html = client.get("/").data.decode()
+
+    assert 'href="/debug"' in html
+    assert 'aria-label="Debug mode"' in html
+    assert 'class="debug"' not in html
+
+
+def test_pages_load_the_script_that_switches_modes_without_reloading(
+    client: FlaskClient,
+) -> None:
+    html = client.get("/").data.decode()
+
+    assert "js/mode_switch.js" in html
+    assert 'data-index-url="/" data-debug-url="/debug"' in html
+    assert client.get("/static/js/mode_switch.js").status_code == 200
+
+
+def test_debug_page_shows_the_upload_form_in_debug_mode(client: FlaskClient) -> None:
+    response = client.get("/debug")
+    html = response.data.decode()
+
+    assert response.status_code == 200
+    assert '<html lang="en" class="debug">' in html
+    assert 'Reference Check<span class="brand-mode">: Debug mode</span>' in html
+    assert 'id="upload-form"' in html
+    assert 'aria-label="Leave debug mode"' in html
+
+
+def test_upload_on_the_debug_page_lists_the_references_in_debug_mode(
+    client: FlaskClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    result = ExtractedReferences(references=[Reference(index=1, raw_text="Smith", type="unparsed")])
+    monkeypatch.setattr(BackendClient, "extract_references", lambda self, filename, content: result)
+
+    data = {"file": (io.BytesIO(b"%PDF-1.4 fake"), "paper.pdf")}
+    response = client.post("/debug", data=data, content_type="multipart/form-data")
+    html = response.data.decode()
+
+    assert response.status_code == 200
+    assert 'class="debug"' in html
+    assert 'id="report"' in html
+
+
+def test_debug_page_shows_an_error_when_no_file_is_chosen(client: FlaskClient) -> None:
+    response = client.post("/debug", data={}, content_type="multipart/form-data")
+
+    assert response.status_code == 400
+    assert b'class="debug"' in response.data
+    assert b"Choose a PDF file first." in response.data
+
+
+def test_shows_a_live_report_and_hides_parsed_details_outside_debug_mode(
+    client: FlaskClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    result = ExtractedReferences(
+        references=[
+            Reference(index=1, raw_text="Smith 2020", type="journal", issues=["no year"]),
+            Reference(index=2, raw_text="Jones 2021", type="unparsed"),
+        ]
+    )
+    monkeypatch.setattr(BackendClient, "extract_references", lambda self, filename, content: result)
+
+    html = post_pdf(client).data.decode()
+
+    assert 'id="report"' in html
+    assert "/ 2 checked" in html
+    assert 'class="meta debug-only"' in html
+    assert 'class="issues debug-only"' in html
 
 
 def test_marks_each_reference_for_verification(

@@ -2,12 +2,15 @@
   "use strict";
 
   var list = document.querySelector("ol.references[data-llm-check-url]");
-  if (!list) {
+  var ui = window.referenceCheck?.ui;
+  if (!list || !ui) {
     return;
   }
   var checkUrl = list.dataset.llmCheckUrl;
+  var element = ui.element;
+  var ROW_NAME = "Web search (LLM)";
 
-  var STATUS_TEXT = {
+  var STATUS_HEADING = {
     found: "LLM: found on the web",
     not_found: "LLM: not found on the web",
     unknown: "LLM: could not decide",
@@ -22,28 +25,6 @@
     error: "Problem"
   };
 
-  function element(tag, className, text) {
-    var node = document.createElement(tag);
-    if (className) {
-      node.className = className;
-    }
-    if (text) {
-      node.textContent = text;
-    }
-    return node;
-  }
-
-  function link(url, text) {
-    if (!/^https?:\/\//.test(url)) {
-      return document.createTextNode(text);
-    }
-    var anchor = element("a", "", text);
-    anchor.href = url;
-    anchor.target = "_blank";
-    anchor.rel = "noopener noreferrer";
-    return anchor;
-  }
-
   function renderStep(step) {
     var item = element("li", "llm-step llm-step-" + step.kind);
     item.appendChild(element("strong", "", (STEP_LABEL[step.kind] || step.kind) + ": "));
@@ -52,11 +33,11 @@
     } else {
       item.appendChild(document.createTextNode(step.text));
     }
-    if (step.hits && step.hits.length) {
+    if (step.hits?.length) {
       var hits = element("ol", "llm-hits");
       step.hits.forEach(function (hit) {
         var hitItem = element("li");
-        hitItem.appendChild(link(hit.url, hit.title || hit.url));
+        hitItem.appendChild(ui.externalLink(hit.url, hit.title || hit.url));
         if (hit.snippet) {
           hitItem.appendChild(element("span", "check-details", hit.snippet));
         }
@@ -67,35 +48,48 @@
     return item;
   }
 
+  function renderLog(steps) {
+    var log = element("details", "debug llm-log");
+    log.appendChild(element("summary", "", "LLM log (" + steps.length + " steps)"));
+    var stepList = element("ol", "llm-steps");
+    steps.forEach(function (step) {
+      stepList.appendChild(renderStep(step));
+    });
+    log.appendChild(stepList);
+    return log;
+  }
+
   function renderResult(result) {
-    var box = element("div", "check check-" + result.status);
-    box.appendChild(element("strong", "", STATUS_TEXT[result.status] || "LLM: " + result.status));
+    var found = result.status === "found" && result.url
+      ? ui.externalLink(result.url, result.title || result.url)
+      : null;
+    var row = ui.sourceRow(ROW_NAME, result.status, found, result.explanation);
+    row.classList.add("normal-only");
+
+    var debug = [];
     if (result.url) {
-      var found = element("span", "check-details");
-      found.appendChild(link(result.url, result.title || result.url));
-      box.appendChild(found);
+      var link = element("span", "check-details");
+      link.appendChild(ui.externalLink(result.url, result.title || result.url));
+      debug.push(link);
     }
     if (result.explanation) {
-      box.appendChild(element("span", "check-details", result.explanation));
+      debug.push(element("span", "check-details", result.explanation));
     }
-    var log = element("details", "debug llm-log");
-    log.appendChild(element("summary", "", "LLM log (" + result.steps.length + " steps)"));
-    var steps = element("ol", "llm-steps");
-    result.steps.forEach(function (step) {
-      steps.appendChild(renderStep(step));
-    });
-    log.appendChild(steps);
-    box.appendChild(log);
-    return box;
+    debug.push(renderLog(result.steps));
+
+    var fragment = document.createDocumentFragment();
+    fragment.appendChild(row);
+    fragment.appendChild(ui.debugBox(result.status, STATUS_HEADING[result.status] || "LLM: " + result.status, debug));
+    return fragment;
   }
 
   function showFailure(container, message) {
-    container.replaceChildren(element("div", "check check-error", message));
+    container.replaceChildren(ui.sourceRow(ROW_NAME, "error", document.createTextNode(message)));
   }
 
   async function check(item, signal) {
     var container = item.querySelector(".llm-check");
-    container.replaceChildren(element("div", "check", "LLM is searching the web…"));
+    container.replaceChildren(ui.pendingRow(ROW_NAME, "searching the web…"));
     try {
       var response = await fetch(checkUrl, {
         method: "POST",
@@ -106,14 +100,15 @@
       var data = await response.json();
       if (!response.ok) {
         showFailure(container, data.error || "The LLM check failed.");
-        return;
+        return null;
       }
       container.replaceChildren(renderResult(data));
+      return data;
     } catch (error) {
       showFailure(container, signal.aborted ? "Stopped." : "The LLM check failed.");
+      return null;
     }
   }
 
-  window.referenceCheck = window.referenceCheck || {};
   window.referenceCheck.llmCheck = check;
 })();

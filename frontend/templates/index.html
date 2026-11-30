@@ -1,8 +1,8 @@
 {% extends "base.html" %}
 
 {% block content %}
-  <h1>Reference Check</h1>
-  <p>Upload a scientific paper (PDF) to list its references.</p>
+  <h1>Check the references of a paper</h1>
+  <p class="lead">Drop a scientific paper (PDF) below. Each reference is looked up in scholarly sources.</p>
 
   <form method="post" enctype="multipart/form-data" id="upload-form">
     <label class="dropzone" id="dropzone">
@@ -11,7 +11,6 @@
       <span class="dropzone-file" aria-live="polite"></span>
       <span class="dropzone-error" role="alert"></span>
     </label>
-    <button type="submit">Upload PDF</button>
   </form>
   <script src="{{ url_for('static', filename='js/dropzone.js') }}" defer></script>
 
@@ -33,6 +32,21 @@
       </section>
     {% endif %}
 
+    <section class="report" id="report" aria-label="Check report">
+      <div class="report-bar" aria-hidden="true">
+        <span class="bar-found"></span>
+        <span class="bar-not-found"></span>
+        <span class="bar-uncertain"></span>
+      </div>
+      <div class="report-line">
+        <span><strong data-count="checked">0</strong> / {{ references | length }} checked</span>
+        <span class="report-stat report-found"><strong data-count="found">0</strong> found</span>
+        <span class="report-stat report-not-found"><strong data-count="not-found">0</strong> not found</span>
+        <span class="report-stat report-uncertain"><strong data-count="uncertain">0</strong> uncertain</span>
+        <span class="report-time">not checked yet</span>
+      </div>
+    </section>
+
     <fieldset class="check-options" id="check-options">
       <legend>Check with</legend>
       {% for source in sources %}
@@ -50,9 +64,8 @@
 
     <div class="check-actions">
       <button type="button" id="check-references">Check references</button>
-      <button type="button" id="check-references-llm">Check references LLM</button>
+      <button type="button" id="check-references-llm" class="secondary">Check references LLM</button>
       <button type="button" id="stop-checks" class="secondary" disabled>Stop</button>
-      <span class="check-progress" aria-live="polite"></span>
     </div>
 
     <ol class="references"
@@ -60,22 +73,25 @@
         data-llm-check-url="{{ url_for('pages.llm_check') }}">
       {% for reference in references %}
         <li data-reference='{{ reference.payload | tojson }}'>
-          <p class="raw">{{ reference.raw_text }}</p>
-          <p class="meta">
-            <span class="type">{{ reference.type }}</span>
-            {% for label, value in reference.details %}
-              <span class="field"><span class="label">{{ label }}:</span> {{ value }}</span>
-            {% endfor %}
-          </p>
-          {% if reference.issues %}
-            <ul class="issues">
-              {% for issue in reference.issues %}
-                <li>{{ issue }}</li>
+          <span class="ref-status" data-label="{{ loop.index }}" aria-hidden="true">{{ loop.index }}</span>
+          <div class="ref-body">
+            <p class="raw">{{ reference.raw_text }}</p>
+            <p class="meta debug-only">
+              <span class="type">{{ reference.type }}</span>
+              {% for label, value in reference.details %}
+                <span class="field"><span class="label">{{ label }}:</span> {{ value }}</span>
               {% endfor %}
-            </ul>
-          {% endif %}
-          <div class="verification" aria-live="polite"></div>
-          <div class="llm-check" aria-live="polite"></div>
+            </p>
+            {% if reference.issues %}
+              <ul class="issues debug-only">
+                {% for issue in reference.issues %}
+                  <li>{{ issue }}</li>
+                {% endfor %}
+              </ul>
+            {% endif %}
+            <div class="verification" aria-live="polite"></div>
+            <div class="llm-check" aria-live="polite"></div>
+          </div>
         </li>
       {% endfor %}
     </ol>
